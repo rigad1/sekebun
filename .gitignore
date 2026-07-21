@@ -1,0 +1,31 @@
+# Local secrets
+Secrets.xcconfig
+.env
+.env.*
+!.env.example
+
+# Xcode
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.moved-aside
+*.xccheckout
+*.xcscmblueprint
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# JavaScript tooling
+node_modules/
+
+# macOS
+.DS_Store
+
+# Local agent and build-workflow artifacts
+.agent/
+.agents/
+.claude/
+.orchestration/
+skills-lock.json

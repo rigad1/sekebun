@@ -1,0 +1,919 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		02B211F8278A3C30BBFFB26B /* ExtractionTheaterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C113E3705A5AFBE8E9711F8 /* ExtractionTheaterView.swift */; };
+		04F521C96926377794B87529 /* FarmChatContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D26BCDB77914675A37C651 /* FarmChatContext.swift */; };
+		07CDC7FF38D33EDF74E0A798 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02C89A16A5FCC8632FD9586E /* SeedData.swift */; };
+		169CCF4E85CFFF155EC60F8D /* DomainModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5174DF07F083D711B990B11 /* DomainModels.swift */; };
+		17F344D9391DAF169BA6D943 /* SekebunShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8A31C165B0A0397F47A70D10 /* SekebunShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3995FEE3A90E15283FD19115 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58B0919EB1B021B8A5ECB9E4 /* ChatView.swift */; };
+		3B48560E6E609884216D7267 /* CropPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C3EBCC1529A2CAFD7FEFE2 /* CropPresentation.swift */; };
+		3E00CF5636A375D224D64B21 /* ExtractionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546801C1B455A324C8349022 /* ExtractionService.swift */; };
+		4E4AA8734380759038F64112 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1276AD831A235000CC72090 /* ShareViewController.swift */; };
+		4F1A693E68BC1D23628E3156 /* KebunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024AED21AE308890D21553E6 /* KebunView.swift */; };
+		53858FB1D027F46BC443897D /* FarmAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB5013155106B375641F4FB /* FarmAnalytics.swift */; };
+		557C112D83A48EF020E6AC14 /* CP0ReviewPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877A2F605B3866D0D872B80C /* CP0ReviewPreviewView.swift */; };
+		5D4AC670B092298B3D7DC0AA /* whatsapp-kopi-sale.png in Resources */ = {isa = PBXBuildFile; fileRef = 14983A70B9A6FCFBBE9EE438 /* whatsapp-kopi-sale.png */; };
+		7906BD22F75DEDB0BFC2B4D3 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B4FE67CEBC2D40B1358671 /* InboxView.swift */; };
+		7D8CB52ED2D76B86459D82E8 /* FixturesCP1.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1B1B51B1C03DAE59342288 /* FixturesCP1.swift */; };
+		810D3708BF0D0C6142FF82BA /* ShareInboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15772B6D32785A00F1C7498 /* ShareInboxStore.swift */; };
+		82820CF63722B127BA92F4C2 /* SharedInboxImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE333B92C454310D8E8A145 /* SharedInboxImporter.swift */; };
+		83979CEF4AF72A1C7B55F48E /* ReviewProposalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C1738651AADB9B71C96A3AA /* ReviewProposalView.swift */; };
+		8C35ACF13A2CAEAFB861253A /* SeasonBandView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61216058725D1510BD005167 /* SeasonBandView.swift */; };
+		9305E692BC4858FCCC2E5451 /* sekebun-golden-carrot-appicon-1024-v1.png in Resources */ = {isa = PBXBuildFile; fileRef = 624C5D93018EB479E5EF05C3 /* sekebun-golden-carrot-appicon-1024-v1.png */; };
+		9576CBC0DE4A2B24F9ED34A1 /* CP4DemoFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2DE8ED9F3199C13C6ABFB1C /* CP4DemoFlowUITests.swift */; };
+		9E72E00A535AF42669E605CD /* whatsapp-padi-input.png in Resources */ = {isa = PBXBuildFile; fileRef = D259C2AFB6982CF318DCE6D3 /* whatsapp-padi-input.png */; };
+		A26E762B92A28BE3A040916E /* TrustInvariantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E47294DB016390589BA3732D /* TrustInvariantTests.swift */; };
+		AF94FA9BCB98E7D82407287F /* CropDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00E69A039E5C092F5CD473D /* CropDetailView.swift */; };
+		AFD318F7E07FC98692E8A60C /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71640D66EAC2B4446153834D /* TodayView.swift */; };
+		B4528FD2038B273442F52A1A /* ShareInboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15772B6D32785A00F1C7498 /* ShareInboxStore.swift */; };
+		CD5EE38B2B7F78DDE89B030D /* CP0DashboardPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08AFB2A8800193F55DA39AAC /* CP0DashboardPreviewView.swift */; };
+		CECFA958D1A83C9176ECA1B6 /* sekebun-golden-carrot-logo-v1.png in Resources */ = {isa = PBXBuildFile; fileRef = 68CDB9CD9EA30C732FB15684 /* sekebun-golden-carrot-logo-v1.png */; };
+		D36855C5248F675B36169436 /* DemoClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9BBB6028129C30E2F72FA5 /* DemoClock.swift */; };
+		D815DE7178AECF28E5084C60 /* SekebunApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E9AD94045CB6201F0862EC /* SekebunApp.swift */; };
+		DBD1472D7840DD593EFAFF8E /* CP0PreviewFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF15BBE8059B7C73A37A55E /* CP0PreviewFixtures.swift */; };
+		DC393C7C4ACD2D7561E1C981 /* RulesEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E815EB5C4BAC78955DE1F6C /* RulesEngine.swift */; };
+		E57002129AF9B18D4459352A /* OpenAIKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 353734385085074B1828A28F /* OpenAIKeyStore.swift */; };
+		EEF314AB7DD20AE4AE09DE44 /* whatsapp-durian-bunga.png in Resources */ = {isa = PBXBuildFile; fileRef = 4C7E6A744C173E7F2430B644 /* whatsapp-durian-bunga.png */; };
+		F0E8D7552E266392B62CFDC3 /* CaptureIntegrationContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F20A4AEA56D979AF1A061D4 /* CaptureIntegrationContract.swift */; };
+		F4EA0D386ADD1EC0F0525928 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0143E20BD5E64E82C29325F /* Assets.xcassets */; };
+		F8654226AC5EBCAB15551640 /* AppShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E39414D42C7CFD3E0F43965 /* AppShellView.swift */; };
+		FDA8891DD670A197FDAE2C8F /* CaptureFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CD75CC4BE061DAA1519908 /* CaptureFlowView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		00DEB3D46B6306E9229F352E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DC5EBB3E74795EC8DFA3C49C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3C687E5F4B9F37FDF6BD4BB2;
+			remoteInfo = Sekebun;
+		};
+		81AD36302B5E7648424CA04C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DC5EBB3E74795EC8DFA3C49C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3C687E5F4B9F37FDF6BD4BB2;
+			remoteInfo = Sekebun;
+		};
+		BFC8F84089B6695F7D49FB23 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DC5EBB3E74795EC8DFA3C49C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C736AD522AFEDDD7391B907;
+			remoteInfo = SekebunShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4F84DEEC4D20EF292E1CC506 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				17F344D9391DAF169BA6D943 /* SekebunShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		024AED21AE308890D21553E6 /* KebunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KebunView.swift; sourceTree = "<group>"; };
+		02C89A16A5FCC8632FD9586E /* SeedData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedData.swift; sourceTree = "<group>"; };
+		08AFB2A8800193F55DA39AAC /* CP0DashboardPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CP0DashboardPreviewView.swift; sourceTree = "<group>"; };
+		0FF15BBE8059B7C73A37A55E /* CP0PreviewFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CP0PreviewFixtures.swift; sourceTree = "<group>"; };
+		14983A70B9A6FCFBBE9EE438 /* whatsapp-kopi-sale.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "whatsapp-kopi-sale.png"; sourceTree = "<group>"; };
+		17B4FE67CEBC2D40B1358671 /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
+		1E815EB5C4BAC78955DE1F6C /* RulesEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesEngine.swift; sourceTree = "<group>"; };
+		29CCD2A4C6524ECC413D16C2 /* SekebunTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SekebunTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2E39414D42C7CFD3E0F43965 /* AppShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellView.swift; sourceTree = "<group>"; };
+		353734385085074B1828A28F /* OpenAIKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIKeyStore.swift; sourceTree = "<group>"; };
+		35E9AD94045CB6201F0862EC /* SekebunApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SekebunApp.swift; sourceTree = "<group>"; };
+		4C7E6A744C173E7F2430B644 /* whatsapp-durian-bunga.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "whatsapp-durian-bunga.png"; sourceTree = "<group>"; };
+		546801C1B455A324C8349022 /* ExtractionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractionService.swift; sourceTree = "<group>"; };
+		58B0919EB1B021B8A5ECB9E4 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		5F20A4AEA56D979AF1A061D4 /* CaptureIntegrationContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureIntegrationContract.swift; sourceTree = "<group>"; };
+		61216058725D1510BD005167 /* SeasonBandView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonBandView.swift; sourceTree = "<group>"; };
+		624C5D93018EB479E5EF05C3 /* sekebun-golden-carrot-appicon-1024-v1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sekebun-golden-carrot-appicon-1024-v1.png"; sourceTree = "<group>"; };
+		68CDB9CD9EA30C732FB15684 /* sekebun-golden-carrot-logo-v1.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sekebun-golden-carrot-logo-v1.png"; sourceTree = "<group>"; };
+		6C1738651AADB9B71C96A3AA /* ReviewProposalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewProposalView.swift; sourceTree = "<group>"; };
+		71250D7E15665E1D5C2DA09C /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		71640D66EAC2B4446153834D /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		7E9BBB6028129C30E2F72FA5 /* DemoClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoClock.swift; sourceTree = "<group>"; };
+		80ABE32508FE53B833BA9635 /* Sekebun.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sekebun.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		877A2F605B3866D0D872B80C /* CP0ReviewPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CP0ReviewPreviewView.swift; sourceTree = "<group>"; };
+		8A31C165B0A0397F47A70D10 /* SekebunShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SekebunShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8FE333B92C454310D8E8A145 /* SharedInboxImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInboxImporter.swift; sourceTree = "<group>"; };
+		9C113E3705A5AFBE8E9711F8 /* ExtractionTheaterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractionTheaterView.swift; sourceTree = "<group>"; };
+		A1276AD831A235000CC72090 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		A15772B6D32785A00F1C7498 /* ShareInboxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInboxStore.swift; sourceTree = "<group>"; };
+		A5174DF07F083D711B990B11 /* DomainModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainModels.swift; sourceTree = "<group>"; };
+		C0C3EBCC1529A2CAFD7FEFE2 /* CropPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropPresentation.swift; sourceTree = "<group>"; };
+		CC1B1B51B1C03DAE59342288 /* FixturesCP1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixturesCP1.swift; sourceTree = "<group>"; };
+		D0CD75CC4BE061DAA1519908 /* CaptureFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFlowView.swift; sourceTree = "<group>"; };
+		D259C2AFB6982CF318DCE6D3 /* whatsapp-padi-input.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "whatsapp-padi-input.png"; sourceTree = "<group>"; };
+		D8D26BCDB77914675A37C651 /* FarmChatContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FarmChatContext.swift; sourceTree = "<group>"; };
+		E00E69A039E5C092F5CD473D /* CropDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropDetailView.swift; sourceTree = "<group>"; };
+		E2DE8ED9F3199C13C6ABFB1C /* CP4DemoFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CP4DemoFlowUITests.swift; sourceTree = "<group>"; };
+		E47294DB016390589BA3732D /* TrustInvariantTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrustInvariantTests.swift; sourceTree = "<group>"; };
+		ECB5013155106B375641F4FB /* FarmAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FarmAnalytics.swift; sourceTree = "<group>"; };
+		F0143E20BD5E64E82C29325F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F66C08DFF45AE710B4FFFB95 /* SekebunUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SekebunUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0549759A457BF1D35E657191 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A15772B6D32785A00F1C7498 /* ShareInboxStore.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		09D82FBEA435788E5FCDAD8F /* Brand */ = {
+			isa = PBXGroup;
+			children = (
+				624C5D93018EB479E5EF05C3 /* sekebun-golden-carrot-appicon-1024-v1.png */,
+				68CDB9CD9EA30C732FB15684 /* sekebun-golden-carrot-logo-v1.png */,
+			);
+			path = Brand;
+			sourceTree = "<group>";
+		};
+		0F9D9BE32ADBACC77FE5D9C8 /* SekebunUITests */ = {
+			isa = PBXGroup;
+			children = (
+				E2DE8ED9F3199C13C6ABFB1C /* CP4DemoFlowUITests.swift */,
+			);
+			path = SekebunUITests;
+			sourceTree = "<group>";
+		};
+		17EFACCFECF4A80BEEB9D44C /* SekebunTests */ = {
+			isa = PBXGroup;
+			children = (
+				E47294DB016390589BA3732D /* TrustInvariantTests.swift */,
+			);
+			path = SekebunTests;
+			sourceTree = "<group>";
+		};
+		1B8DFCB29D51D84EADD4F69D /* Review */ = {
+			isa = PBXGroup;
+			children = (
+				6C1738651AADB9B71C96A3AA /* ReviewProposalView.swift */,
+			);
+			path = Review;
+			sourceTree = "<group>";
+		};
+		239DB99C40870C9F16D63F83 /* SekebunShare */ = {
+			isa = PBXGroup;
+			children = (
+				A1276AD831A235000CC72090 /* ShareViewController.swift */,
+			);
+			path = SekebunShare;
+			sourceTree = "<group>";
+		};
+		2C4DED28CCFEBF8B91BE79B7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				80ABE32508FE53B833BA9635 /* Sekebun.app */,
+				8A31C165B0A0397F47A70D10 /* SekebunShare.appex */,
+				29CCD2A4C6524ECC413D16C2 /* SekebunTests.xctest */,
+				F66C08DFF45AE710B4FFFB95 /* SekebunUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		316DAC7AD1F4A470B4D22BFE /* PreviewArtifacts */ = {
+			isa = PBXGroup;
+			children = (
+				08AFB2A8800193F55DA39AAC /* CP0DashboardPreviewView.swift */,
+				0FF15BBE8059B7C73A37A55E /* CP0PreviewFixtures.swift */,
+				877A2F605B3866D0D872B80C /* CP0ReviewPreviewView.swift */,
+			);
+			path = PreviewArtifacts;
+			sourceTree = "<group>";
+		};
+		3D0DA25B52DBFFD71554390F /* Inbox */ = {
+			isa = PBXGroup;
+			children = (
+				17B4FE67CEBC2D40B1358671 /* InboxView.swift */,
+			);
+			path = Inbox;
+			sourceTree = "<group>";
+		};
+		468BDE8F7F64113B1341D4A7 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A5174DF07F083D711B990B11 /* DomainModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		46E25AA470ED00D1A5BB7FB3 /* Sekebun */ = {
+			isa = PBXGroup;
+			children = (
+				468BDE8F7F64113B1341D4A7 /* Models */,
+				316DAC7AD1F4A470B4D22BFE /* PreviewArtifacts */,
+				D40BD2BF7A7F069866888BA7 /* Resources */,
+				57B9E482AA544FAB76B0DD1B /* Services */,
+				C0CBAE704CA470FB7C5C87EB /* Views */,
+				35E9AD94045CB6201F0862EC /* SekebunApp.swift */,
+			);
+			path = Sekebun;
+			sourceTree = "<group>";
+		};
+		4F321092855B49F129D8130F /* Shell */ = {
+			isa = PBXGroup;
+			children = (
+				2E39414D42C7CFD3E0F43965 /* AppShellView.swift */,
+			);
+			path = Shell;
+			sourceTree = "<group>";
+		};
+		541033A5FA96C5F6F2EA8A90 /* Today */ = {
+			isa = PBXGroup;
+			children = (
+				71640D66EAC2B4446153834D /* TodayView.swift */,
+			);
+			path = Today;
+			sourceTree = "<group>";
+		};
+		54EECAE35ACADAB0704EF4C5 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				71250D7E15665E1D5C2DA09C /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		57B9E482AA544FAB76B0DD1B /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				773B01FC0ECF7A020C0B6BC2 /* Analytics */,
+				7E9BBB6028129C30E2F72FA5 /* DemoClock.swift */,
+				546801C1B455A324C8349022 /* ExtractionService.swift */,
+				CC1B1B51B1C03DAE59342288 /* FixturesCP1.swift */,
+				353734385085074B1828A28F /* OpenAIKeyStore.swift */,
+				1E815EB5C4BAC78955DE1F6C /* RulesEngine.swift */,
+				02C89A16A5FCC8632FD9586E /* SeedData.swift */,
+				8FE333B92C454310D8E8A145 /* SharedInboxImporter.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		613DE5488EBD00AFA9D50DD6 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				4C7E6A744C173E7F2430B644 /* whatsapp-durian-bunga.png */,
+				14983A70B9A6FCFBBE9EE438 /* whatsapp-kopi-sale.png */,
+				D259C2AFB6982CF318DCE6D3 /* whatsapp-padi-input.png */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
+		715A1FCE2D2B78DE6622428A = {
+			isa = PBXGroup;
+			children = (
+				54EECAE35ACADAB0704EF4C5 /* Config */,
+				46E25AA470ED00D1A5BB7FB3 /* Sekebun */,
+				239DB99C40870C9F16D63F83 /* SekebunShare */,
+				17EFACCFECF4A80BEEB9D44C /* SekebunTests */,
+				0F9D9BE32ADBACC77FE5D9C8 /* SekebunUITests */,
+				0549759A457BF1D35E657191 /* Shared */,
+				2C4DED28CCFEBF8B91BE79B7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		773B01FC0ECF7A020C0B6BC2 /* Analytics */ = {
+			isa = PBXGroup;
+			children = (
+				ECB5013155106B375641F4FB /* FarmAnalytics.swift */,
+			);
+			path = Analytics;
+			sourceTree = "<group>";
+		};
+		C0CBAE704CA470FB7C5C87EB /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				DCB79C68983F7A007130C1EB /* Capture */,
+				D4E2F58CD040EBCFD93440A9 /* Chat */,
+				E5CB12DF0EEF7A47B358BC03 /* Components */,
+				3D0DA25B52DBFFD71554390F /* Inbox */,
+				C1819C1F930F93160ADC64D1 /* Kebun */,
+				1B8DFCB29D51D84EADD4F69D /* Review */,
+				4F321092855B49F129D8130F /* Shell */,
+				541033A5FA96C5F6F2EA8A90 /* Today */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		C1819C1F930F93160ADC64D1 /* Kebun */ = {
+			isa = PBXGroup;
+			children = (
+				E00E69A039E5C092F5CD473D /* CropDetailView.swift */,
+				C0C3EBCC1529A2CAFD7FEFE2 /* CropPresentation.swift */,
+				024AED21AE308890D21553E6 /* KebunView.swift */,
+			);
+			path = Kebun;
+			sourceTree = "<group>";
+		};
+		D40BD2BF7A7F069866888BA7 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				09D82FBEA435788E5FCDAD8F /* Brand */,
+				613DE5488EBD00AFA9D50DD6 /* Fixtures */,
+				F0143E20BD5E64E82C29325F /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		D4E2F58CD040EBCFD93440A9 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				58B0919EB1B021B8A5ECB9E4 /* ChatView.swift */,
+				D8D26BCDB77914675A37C651 /* FarmChatContext.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		DCB79C68983F7A007130C1EB /* Capture */ = {
+			isa = PBXGroup;
+			children = (
+				D0CD75CC4BE061DAA1519908 /* CaptureFlowView.swift */,
+				5F20A4AEA56D979AF1A061D4 /* CaptureIntegrationContract.swift */,
+				9C113E3705A5AFBE8E9711F8 /* ExtractionTheaterView.swift */,
+			);
+			path = Capture;
+			sourceTree = "<group>";
+		};
+		E5CB12DF0EEF7A47B358BC03 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				61216058725D1510BD005167 /* SeasonBandView.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1A14D887A97300CA50C85B5A /* SekebunTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8DE0469144CF582296BA2F91 /* Build configuration list for PBXNativeTarget "SekebunTests" */;
+			buildPhases = (
+				657F9900001A2F3B0FABB51D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				96FEB47148159919CE82B419 /* PBXTargetDependency */,
+			);
+			name = SekebunTests;
+			packageProductDependencies = (
+			);
+			productName = SekebunTests;
+			productReference = 29CCD2A4C6524ECC413D16C2 /* SekebunTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		3C687E5F4B9F37FDF6BD4BB2 /* Sekebun */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C8FB342569464C95DF6BF1BD /* Build configuration list for PBXNativeTarget "Sekebun" */;
+			buildPhases = (
+				939535564D735A92474E190A /* Sources */,
+				5FB26262245D62CB47AECCA6 /* Resources */,
+				4F84DEEC4D20EF292E1CC506 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B21E5E7F21B8B908703DB802 /* PBXTargetDependency */,
+			);
+			name = Sekebun;
+			packageProductDependencies = (
+			);
+			productName = Sekebun;
+			productReference = 80ABE32508FE53B833BA9635 /* Sekebun.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5C736AD522AFEDDD7391B907 /* SekebunShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F30FF1DA23CA5CA43836266D /* Build configuration list for PBXNativeTarget "SekebunShare" */;
+			buildPhases = (
+				E6B634DD0C591CCDB630CB19 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SekebunShare;
+			packageProductDependencies = (
+			);
+			productName = SekebunShare;
+			productReference = 8A31C165B0A0397F47A70D10 /* SekebunShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7632CD598E5F60A9667F59A6 /* SekebunUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6B0B748B5F505C47DE2E6146 /* Build configuration list for PBXNativeTarget "SekebunUITests" */;
+			buildPhases = (
+				28EAD104A311D76A6E621F2A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				08775EE81A4FFE354F148C94 /* PBXTargetDependency */,
+			);
+			name = SekebunUITests;
+			packageProductDependencies = (
+			);
+			productName = SekebunUITests;
+			productReference = F66C08DFF45AE710B4FFFB95 /* SekebunUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DC5EBB3E74795EC8DFA3C49C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					1A14D887A97300CA50C85B5A = {
+						ProvisioningStyle = Automatic;
+					};
+					3C687E5F4B9F37FDF6BD4BB2 = {
+						ProvisioningStyle = Automatic;
+					};
+					5C736AD522AFEDDD7391B907 = {
+						ProvisioningStyle = Automatic;
+					};
+					7632CD598E5F60A9667F59A6 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 3C687E5F4B9F37FDF6BD4BB2;
+					};
+				};
+			};
+			buildConfigurationList = 94E994C86A70F5C66B88D415 /* Build configuration list for PBXProject "Sekebun" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 715A1FCE2D2B78DE6622428A;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2C4DED28CCFEBF8B91BE79B7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3C687E5F4B9F37FDF6BD4BB2 /* Sekebun */,
+				5C736AD522AFEDDD7391B907 /* SekebunShare */,
+				1A14D887A97300CA50C85B5A /* SekebunTests */,
+				7632CD598E5F60A9667F59A6 /* SekebunUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5FB26262245D62CB47AECCA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F4EA0D386ADD1EC0F0525928 /* Assets.xcassets in Resources */,
+				9305E692BC4858FCCC2E5451 /* sekebun-golden-carrot-appicon-1024-v1.png in Resources */,
+				CECFA958D1A83C9176ECA1B6 /* sekebun-golden-carrot-logo-v1.png in Resources */,
+				EEF314AB7DD20AE4AE09DE44 /* whatsapp-durian-bunga.png in Resources */,
+				5D4AC670B092298B3D7DC0AA /* whatsapp-kopi-sale.png in Resources */,
+				9E72E00A535AF42669E605CD /* whatsapp-padi-input.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		28EAD104A311D76A6E621F2A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9576CBC0DE4A2B24F9ED34A1 /* CP4DemoFlowUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		657F9900001A2F3B0FABB51D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A26E762B92A28BE3A040916E /* TrustInvariantTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		939535564D735A92474E190A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8654226AC5EBCAB15551640 /* AppShellView.swift in Sources */,
+				CD5EE38B2B7F78DDE89B030D /* CP0DashboardPreviewView.swift in Sources */,
+				DBD1472D7840DD593EFAFF8E /* CP0PreviewFixtures.swift in Sources */,
+				557C112D83A48EF020E6AC14 /* CP0ReviewPreviewView.swift in Sources */,
+				FDA8891DD670A197FDAE2C8F /* CaptureFlowView.swift in Sources */,
+				F0E8D7552E266392B62CFDC3 /* CaptureIntegrationContract.swift in Sources */,
+				3995FEE3A90E15283FD19115 /* ChatView.swift in Sources */,
+				AF94FA9BCB98E7D82407287F /* CropDetailView.swift in Sources */,
+				3B48560E6E609884216D7267 /* CropPresentation.swift in Sources */,
+				D36855C5248F675B36169436 /* DemoClock.swift in Sources */,
+				169CCF4E85CFFF155EC60F8D /* DomainModels.swift in Sources */,
+				3E00CF5636A375D224D64B21 /* ExtractionService.swift in Sources */,
+				02B211F8278A3C30BBFFB26B /* ExtractionTheaterView.swift in Sources */,
+				53858FB1D027F46BC443897D /* FarmAnalytics.swift in Sources */,
+				04F521C96926377794B87529 /* FarmChatContext.swift in Sources */,
+				7D8CB52ED2D76B86459D82E8 /* FixturesCP1.swift in Sources */,
+				7906BD22F75DEDB0BFC2B4D3 /* InboxView.swift in Sources */,
+				4F1A693E68BC1D23628E3156 /* KebunView.swift in Sources */,
+				E57002129AF9B18D4459352A /* OpenAIKeyStore.swift in Sources */,
+				83979CEF4AF72A1C7B55F48E /* ReviewProposalView.swift in Sources */,
+				DC393C7C4ACD2D7561E1C981 /* RulesEngine.swift in Sources */,
+				8C35ACF13A2CAEAFB861253A /* SeasonBandView.swift in Sources */,
+				07CDC7FF38D33EDF74E0A798 /* SeedData.swift in Sources */,
+				D815DE7178AECF28E5084C60 /* SekebunApp.swift in Sources */,
+				B4528FD2038B273442F52A1A /* ShareInboxStore.swift in Sources */,
+				82820CF63722B127BA92F4C2 /* SharedInboxImporter.swift in Sources */,
+				AFD318F7E07FC98692E8A60C /* TodayView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E6B634DD0C591CCDB630CB19 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				810D3708BF0D0C6142FF82BA /* ShareInboxStore.swift in Sources */,
+				4E4AA8734380759038F64112 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		08775EE81A4FFE354F148C94 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3C687E5F4B9F37FDF6BD4BB2 /* Sekebun */;
+			targetProxy = 81AD36302B5E7648424CA04C /* PBXContainerItemProxy */;
+		};
+		96FEB47148159919CE82B419 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3C687E5F4B9F37FDF6BD4BB2 /* Sekebun */;
+			targetProxy = 00DEB3D46B6306E9229F352E /* PBXContainerItemProxy */;
+		};
+		B21E5E7F21B8B908703DB802 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5C736AD522AFEDDD7391B907 /* SekebunShare */;
+			targetProxy = BFC8F84089B6695F7D49FB23 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		037DE88651B1D79B9A05F93C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		3005CE7AD7DEF75FD71E96F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Sekebun;
+			};
+			name = Release;
+		};
+		5E18001E258C1A741D26E315 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SekebunShare/SekebunShare.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = SekebunShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun.share;
+				PRODUCT_NAME = SekebunShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6F24C010970BCD448A296520 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sekebun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sekebun";
+			};
+			name = Release;
+		};
+		6F359B37EE66C666E9A28531 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Sekebun;
+			};
+			name = Debug;
+		};
+		71BD904680E8A3A5AC7E7B08 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 71250D7E15665E1D5C2DA09C /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sekebun/Sekebun.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Sekebun/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sekebun;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun;
+				PRODUCT_NAME = Sekebun;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		85868EE4414C627586C22371 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 71250D7E15665E1D5C2DA09C /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sekebun/Sekebun.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Sekebun/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sekebun;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun;
+				PRODUCT_NAME = Sekebun;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F2CA62A19E492405D10F5810 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F916FD135C6F593AA369C7EB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SekebunShare/SekebunShare.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = SekebunShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun.share;
+				PRODUCT_NAME = SekebunShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FDCF3FD834FFF8848B5F37C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sekebun.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sekebun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sekebun";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6B0B748B5F505C47DE2E6146 /* Build configuration list for PBXNativeTarget "SekebunUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F359B37EE66C666E9A28531 /* Debug */,
+				3005CE7AD7DEF75FD71E96F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8DE0469144CF582296BA2F91 /* Build configuration list for PBXNativeTarget "SekebunTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FDCF3FD834FFF8848B5F37C2 /* Debug */,
+				6F24C010970BCD448A296520 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		94E994C86A70F5C66B88D415 /* Build configuration list for PBXProject "Sekebun" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				037DE88651B1D79B9A05F93C /* Debug */,
+				F2CA62A19E492405D10F5810 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C8FB342569464C95DF6BF1BD /* Build configuration list for PBXNativeTarget "Sekebun" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				71BD904680E8A3A5AC7E7B08 /* Debug */,
+				85868EE4414C627586C22371 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F30FF1DA23CA5CA43836266D /* Build configuration list for PBXNativeTarget "SekebunShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F916FD135C6F593AA369C7EB /* Debug */,
+				5E18001E258C1A741D26E315 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DC5EBB3E74795EC8DFA3C49C /* Project object */;
+}
