@@ -1,43 +1,31 @@
 {
-  "phase": "complete",
+  "phase": "in-progress",
   "writer": "unassigned",
-  "slice": "promptable-farms-and-composable-dashboards",
+  "slice": "real-owner-mode-and-release-identity",
   "repoRoot": "/Users/rigad/Desktop/sekebun",
   "baseCommit": "1e38684391250d2e454860bd7d09995fa5a40e97",
   "headCommit": "1e38684391250d2e454860bd7d09995fa5a40e97",
   "dirty": false,
-  "plan": "docs/plans/2026-08-16-001-promptable-farm-dashboards-plan.md",
+  "plan": "docs/plans/2026-08-23-001-real-owner-mode-and-release-identity-plan.md",
   "checkpoints": {
-    "CP-A blocks and land state": "complete",
-    "CP-B module registry": "complete",
-    "CP-C new dashboard modules": "complete",
-    "CP-D dashboard spec and manual tune": "complete",
-    "CP-E promptable farm creation": "complete",
-    "CP-F promptable tune and goal rules": "complete"
+    "Slice A release identity": "complete",
+    "Slice B real-owner mode": "complete"
   },
   "verification": [
-    "xcodegen generate: passed",
-    "Generic iOS Simulator build: succeeded",
-    "SekebunTests on iPhone 17 Pro (2F5EF7A9-DF67-46A4-AE04-3FCBF6FB56F5): 174 passed, 0 failed",
-    "SekebunUITests on iPhone 17 Pro: 8 passed, 0 failed",
-    "git diff --check: passed",
-    "CP-A: 16 new tests covering block routing guards, land-state clamping and monotonicity, block vocabulary in extraction, and a V1 store reopening under the current schema",
-    "CP-B: zero-visual-diff confirmed by simulator screenshots of the palm and durian screens after extracting the six shipped modules into the catalog",
-    "CP-C: simulator review of the durian screen showing milestone, cost breakdown by category, pest watch with a linked treatment, and the observation seasonality strip",
-    "CP-D: simulator review of the tune sheet (goal, reorder, remove, add-from-catalog, revision history)",
-    "CP-E: full add-farm flow driven in the simulator \u2014 prompt, scaffold receipt with field-origin marks, create, and the resulting replant dashboard with gap cards and block board",
-    "CP-F: simulator review of the prompt diff (\"I mostly care about costs now\") and of the verdict leading on the highest-severity item",
-    "Scripts/audit-cp0.sh: passed (2026-08-23, ripgrep 15.2.0 installed)",
-    "2026-08-23 post-cleanup full run on iPhone 17 Pro (iOS 27.0, 2F5EF7A9-DF67-46A4-AE04-3FCBF6FB56F5): 182 passed, 0 failed, 0 skipped; TEST SUCCEEDED"
+    "Slice B independently verified: 193 passed, 0 failed, 0 skipped on iPhone 17 Pro (iOS 27.0), against a 182 baseline",
+    "Scripts/audit-cp0.sh: passed against the new group.com.rigad.sekebun App Group",
+    "Scripts/verify-built-product.sh: correctly refuses to run while DEVELOPMENT_TEAM is the placeholder",
+    "xcodegen generate and generic iOS Simulator build: succeeded with Slice A applied"
   ],
   "blockedOn": [],
-  "dirtyReason": "Resolved 2026-08-23: the promptable-dashboard slice and all documentation were committed and the working tree is clean.",
+  "dirtyReason": "Slices A and B committed on 2026-08-23.",
   "remainingLimitations": [
-    "The scaffold and tune compilers ship deterministic-template only. The live AI path is specified and guarded the same way extraction is, but the backend call is not wired, per rule 12 (no provider secrets in the client for an external beta).",
-    "The replant scenario is exercised by tests and by creating a farm through the prompt; the seeded demo farm remains a producing estate, so its palm blocks carry no clearing or replanting fixtures.",
+    "The new first-run StoreMode chooser has no end-to-end UI test. --ui-testing pins the mode to demo so the 8 existing UI tests pass untouched, which means the chooser is covered only by unit tests at the UserDefaults layer.",
+    "Changing the App Group relocates the shared inbox container and changing the Keychain service orphans any saved OpenAI key. Both are intended and were done while all data is synthetic; neither has a migration path, so this must not be repeated after real evidence exists.",
+    "DEVELOPMENT_TEAM is a documented placeholder. No device archive or signed share-extension run has been performed, so the App Group is unproven in a signed build.",
+    "The scaffold and tune compilers remain deterministic-template only; the live AI path is specified but not wired, per rule 12.",
     "No archived on-disk V1 store fixture was migrated; the V1-to-current reopen is covered by a test that writes a V1 store at runtime.",
-    "Device VoiceOver was not toggled. Semantic labels, values, and Dynamic Type reflow are implemented and covered by the existing UI tests, but spoken focus order on device remains a beta follow-up.",
-    "The remainingLimitations list is inherited from the promptable-dashboard slice. Only the ripgrep and simulator-availability items were disproved and removed on 2026-08-23; the rest have not been re-audited since. Treat them as needing a fresh check, especially the un-migrated on-disk V1 store fixture."
+    "Device VoiceOver was not toggled on the new screens, consistent with prior slices."
   ],
   "writerNote": "GitHub issue assignment is the authoritative claim; this field is advisory. See CONTRIBUTING.md and docs/agents/roles.md."
 }
