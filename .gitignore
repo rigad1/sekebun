@@ -4,6 +4,10 @@ Secrets.xcconfig
 .env.*
 !.env.example
 
+# Generated Xcode project — `project.yml` is the source of truth.
+# Run `xcodegen generate` after cloning and after any project.yml change.
+*.xcodeproj/
+
 # Xcode
 DerivedData/
 build/
@@ -22,10 +26,15 @@ node_modules/
 
 # macOS
 .DS_Store
+*.dSYM
 
 # Local agent and build-workflow artifacts
+# NOTE: CLAUDE.md, AGENTS.md and .claude/ shared config ARE tracked on purpose.
 .agent/
 .agents/
-.claude/
-.orchestration/
+.claude/settings.local.json
+.compound-engineering/*.local.yaml
 skills-lock.json
+
+# Local design-review scratch renders (not build inputs)
+.impeccable/
