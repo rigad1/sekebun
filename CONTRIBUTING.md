@@ -18,7 +18,7 @@ Requirements:
 - [jq](https://jqlang.github.io/jq/) — `brew install jq` (used by `Scripts/ensure-ios27-simulator.sh`)
 
 ```bash
-git clone https://github.com/rixanger/sekebun.git
+git clone https://github.com/rigad1/sekebun.git
 cd sekebun
 xcodegen generate
 open Sekebun.xcodeproj

@@ -99,7 +99,7 @@ Requirements:
 - Optional: an OpenAI API key for live extraction and chat
 
 ```bash
-git clone https://github.com/rixanger/sekebun.git
+git clone https://github.com/rigad1/sekebun.git
 cd sekebun
 xcodegen generate
 open Sekebun.xcodeproj
