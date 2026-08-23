@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "fileKey": "DlAKYL9agSYsvDYJdCvbZa",
+  "runId": "sekebun-beta-2026-08-09",
+  "status": "phase-0-awaiting-live-figma-inspection",
+  "visualAuthority": {
+    "prototype": "docs/prototypes/sekebun-evidence-flow/index.html",
+    "screenshots": ".impeccable/review",
+    "platformKit": "https://www.figma.com/community/file/1651309003795292092/ios-and-ipados-27"
+  },
+  "pages": [
+    "00 — Product + Flow Map",
+    "01 — Foundations",
+    "02 — Components",
+    "03 — Capture",
+    "04 — Inbox",
+    "05 — Review",
+    "06 — Destination + Zoning",
+    "07 — Confirmation + Farm Impact",
+    "08 — Setup + Module Customization",
+    "09 — Search + Provenance",
+    "10 — Prototype Cases",
+    "99 — Archive / Anti-reference"
+  ],
+  "collections": {
+    "Primitive": {"modes": ["Value"]},
+    "Color": {"modes": ["Light", "Dark"]},
+    "Space": {"modes": ["Value"], "values": [4, 8, 12, 16, 20, 24, 32]},
+    "Radius": {"modes": ["Value"], "values": [12, 16, 22, 28, 999]},
+    "Size": {"modes": ["Value"], "minimumTouchTarget": 44}
+  },
+  "components": [
+    "EvidenceKindGlyph",
+    "LifecycleState",
+    "FieldOriginLabel",
+    "CaptureAction",
+    "AttachmentThumbnail",
+    "MetricEquation",
+    "EvidenceComposer",
+    "CaptureContext",
+    "IntakeAcknowledgement",
+    "EvidenceRow",
+    "SourceStrip",
+    "ProposalHeadline",
+    "NeedsInputRow",
+    "DestinationBreadcrumb",
+    "FarmAreaRow",
+    "OutcomeRow",
+    "FieldOriginRow",
+    "DetailsDisclosure",
+    "StickyConfirmationBar",
+    "ConfirmationReceipt",
+    "InsightRow"
+  ],
+  "prototypeCases": [
+    "palm-sale-receivable",
+    "palm-harvest-plus-sale",
+    "fertilizer-destination-or-file-only",
+    "durian-observation-no-diagnosis",
+    "letter-file-only-plus-reminder",
+    "duplicate-compare",
+    "offline-retry",
+    "failed-manual-file",
+    "no-farm-unassigned",
+    "cross-farm-blocked"
+  ],
+  "phase0Gates": {
+    "codeAudit": "complete",
+    "figmaFileInspection": "pending",
+    "libraryInspection": "pending",
+    "scopeLock": "complete",
+    "gapAnalysis": "complete"
+  }
+}
