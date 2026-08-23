@@ -212,4 +212,3 @@ Setup asks only for farm, crops, first useful management areas, and two prioriti
 - Components use variables and variants instead of copied frames.
 - All targets are at least 44 points.
 - Light/dark, large Dynamic Type, VoiceOver order, Reduce Motion, reduced transparency, increased contrast, and grayscale are represented.
-

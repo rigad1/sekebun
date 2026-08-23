@@ -24,4 +24,3 @@ Adopt the selected interwoven `S` as Sekebun's provisional brand mark with calm 
 - Generate the Xcode project.
 - Build the Sekebun scheme for a generic iOS Simulator with code signing disabled.
 - Run the repository privacy/release audit.
-

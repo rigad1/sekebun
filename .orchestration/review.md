@@ -1,10 +1,10 @@
 # Slice 3 review and handoff
 
-Date: 2026-08-12  
-Writer: Luna/Codex implementation  
-Repository: `/Users/rigad/Desktop/sekebun`  
-Branch: `codex/public-release`  
-Commit policy: intentionally uncommitted; no staging, commit, push, or branch changes performed.
+- Date: 2026-08-12
+- Writer: Luna/Codex implementation
+- Branch: `main` (this review was written on `codex/public-release`, since renamed)
+- Commit policy at the time: intentionally uncommitted; no staging, commit, push, or
+  branch changes performed. Superseded on 2026-08-23, when this work was committed.
 
 ## Scope completed
 
