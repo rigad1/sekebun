@@ -492,7 +492,7 @@ enum DeterministicScaffoldCompiler {
         case .sawit:
             return hasProgram
                 ? "Track the replant: land cleared, plan pace, and whether production funds it"
-                : "Track whether this block is paying and when the next round is due"
+                : "Track whether this crop is paying and when the next round is due"
         case .durian:
             return "Control cost and watch pests until the first harvest"
         case .kopi, .padi:

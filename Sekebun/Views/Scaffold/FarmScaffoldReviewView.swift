@@ -197,14 +197,20 @@ struct FarmScaffoldReviewView: View {
 
                 ForEach(Array(proposal.dashboard.modules.enumerated()), id: \.offset) { index, instance in
                     if index > 0 { SekebunRule() }
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(instance.entry?.name ?? instance.moduleID)
                             .font(SekebunTypography.rowTitle)
-                        Spacer(minLength: 8)
-                        Text(instance.entry?.sizeClass.rawValue ?? "")
-                            .font(SekebunTypography.provenance)
-                            .foregroundStyle(.tertiary)
+                        // The module's "why", not its size class. The owner is deciding
+                        // whether this belongs on their dashboard, and "lead" or "rows"
+                        // answers nothing — those are styling facts for the renderer.
+                        if let whenUseful = instance.entry?.whenUseful {
+                            Text(whenUseful)
+                                .font(SekebunTypography.provenance)
+                                .foregroundStyle(.tertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
                 }

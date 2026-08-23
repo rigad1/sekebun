@@ -37,11 +37,11 @@ enum DashboardSpecStore {
         case .sawit:
             crop.programs.contains { !$0.isArchived }
                 ? "Track the replant: land cleared, plan pace, and whether production funds it"
-                : "Track whether this block is paying and when the next round is due"
+                : "Track whether this crop is paying and when the next round is due"
         case .durian:
             crop.currentStage == .preparation || crop.currentStage == .growing
                 ? "Control cost and watch pests until the first harvest"
-                : "Track whether this block is paying and when the next round is due"
+                : "Track whether this crop is paying and when the next round is due"
         case .kopi, .padi:
             "Legacy crop"
         }
