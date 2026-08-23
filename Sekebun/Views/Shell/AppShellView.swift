@@ -22,6 +22,7 @@ struct AppShellView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sekebunPresentationTiming) private var presentationTiming
     @AppStorage(FarmRouting.activeFarmStorageKey) private var storedActiveFarmID = ""
+    @AppStorage(StoreMode.storageKey) private var storedModeRawValue = StoreMode.unchosen.rawValue
     @Query(sort: \Farm.createdAt) private var farms: [Farm]
     @Query(sort: \Crop.createdAt) private var crops: [Crop]
     @Query(sort: \ExtractionDraft.createdAt, order: .reverse) private var drafts: [ExtractionDraft]
@@ -57,9 +58,21 @@ struct AppShellView: View {
                 .first(where: { $0.type == previewCropType })
         {
             NavigationStack { CropDetailView(crop: crop) }
+        } else if mode == .owner && farms.isEmpty {
+            // No generic "select a farm" empty state in owner mode: there is
+            // nothing to select yet, so the door is the promptable creation flow.
+            NavigationStack {
+                OwnerEmptyStateView(onAddFarm: { presentedRequest = .addFarm })
+                    .toolbar { shellToolbar(scope: .today) }
+            }
+            .sheet(item: $presentedRequest) { sheetContent(for: $0) }
         } else {
             tabShell
         }
+    }
+
+    private var mode: StoreMode {
+        StoreMode.effective(storedRawValue: storedModeRawValue, arguments: ProcessInfo.processInfo.arguments)
     }
 
     private var tabShell: some View {
@@ -121,37 +134,7 @@ struct AppShellView: View {
                     .zIndex(2)
             }
         }
-        .sheet(item: $presentedRequest) { request in
-            switch request {
-            case .capture:
-                CaptureReviewFlow(activeFarmID: activeFarmID)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            case .capturePrefilled(let prefill):
-                CaptureReviewFlow(activeFarmID: activeFarmID, prefill: prefill)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            case .sampleCapture:
-                CaptureReviewFlow(activeFarmID: activeFarmID, startWithSample: true)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            case .addFarm:
-                AddFarmFlow { farmID in
-                    storedActiveFarmID = farmID.uuidString
-                    selectedTab = .kebun
-                }
-            case .settings:
-                NavigationStack {
-                    SettingsView {
-                        presentedRequest = nil
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(250))
-                            presentedRequest = .sampleCapture
-                        }
-                    }
-                }
-            }
-        }
+        .sheet(item: $presentedRequest) { sheetContent(for: $0) }
         .onDisappear {
             toastTask?.cancel()
             toastTask = nil
@@ -167,6 +150,41 @@ struct AppShellView: View {
 
     private var activeFarmID: UUID? {
         FarmRouting.activeFarmID(storedValue: storedActiveFarmID, farms: farms)
+    }
+
+    /// Shared by both the ordinary tab shell and the owner-mode empty state, so
+    /// "Add farm" and "Settings" behave identically no matter which one presented it.
+    @ViewBuilder
+    private func sheetContent(for request: ShellRequest) -> some View {
+        switch request {
+        case .capture:
+            CaptureReviewFlow(activeFarmID: activeFarmID)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        case .capturePrefilled(let prefill):
+            CaptureReviewFlow(activeFarmID: activeFarmID, prefill: prefill)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        case .sampleCapture:
+            CaptureReviewFlow(activeFarmID: activeFarmID, startWithSample: true)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        case .addFarm:
+            AddFarmFlow { farmID in
+                storedActiveFarmID = farmID.uuidString
+                selectedTab = .kebun
+            }
+        case .settings:
+            NavigationStack {
+                SettingsView {
+                    presentedRequest = nil
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(250))
+                        presentedRequest = .sampleCapture
+                    }
+                }
+            }
+        }
     }
 
     /// The tab badge counts only what the owner must personally decide.
@@ -375,31 +393,75 @@ private struct ShellToolbar: ToolbarContent {
 
 private struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     let onTrySample: () -> Void
     @State private var apiKey = ""
     @State private var hasStoredKey = false
     @State private var saveMessage: String?
+    @AppStorage(StoreMode.storageKey) private var storedModeRawValue = StoreMode.unchosen.rawValue
+    @State private var isConfirmingOwnerSwitch = false
+    @State private var switchErrorMessage: String?
+    @Query private var allFarms: [Farm]
+    @Query private var allCrops: [Crop]
+    @Query private var allActivities: [Activity]
+
+    // Matches AppShellView's own `mode`: `--ui-testing` must read as demo here too,
+    // or the automated demo-flow UI tests would find the "Try a sample report" and
+    // "Data: Synthetic fixtures" rows missing under an unpersisted `.unchosen` mode.
+    private var mode: StoreMode {
+        StoreMode.effective(storedRawValue: storedModeRawValue, arguments: ProcessInfo.processInfo.arguments)
+    }
 
     var body: some View {
         List {
-            Section("Demo") {
-                HStack(spacing: 12) {
-                    SekebunBrandIcon(size: 42)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Sekebun")
-                            .font(.headline)
-                        Text("Farm evidence into clear decisions")
-                            .font(SekebunTypography.caption)
-                            .foregroundStyle(.secondary)
+            if mode == .demo {
+                Section("Demo") {
+                    HStack(spacing: 12) {
+                        SekebunBrandIcon(size: 42)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sekebun")
+                                .font(.headline)
+                            Text("Farm evidence into clear decisions")
+                                .font(SekebunTypography.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    LabeledContent("Data", value: "Synthetic fixtures")
+                    Button {
+                        dismiss()
+                        onTrySample()
+                    } label: {
+                        Label("Try a sample report", systemImage: "doc.text.image")
                     }
                 }
-                .accessibilityElement(children: .combine)
-                LabeledContent("Data", value: "Synthetic fixtures")
-                Button {
-                    dismiss()
-                    onTrySample()
-                } label: {
-                    Label("Try a sample report", systemImage: "doc.text.image")
+            }
+
+            // Design rule 4 (Slice B): demo can leave for owner mode, destructively
+            // and with explicit confirmation naming what is deleted. Owner mode never
+            // offers a way back to demo — reinstalling is the only path, on purpose.
+            Section("Mode") {
+                switch mode {
+                case .demo:
+                    LabeledContent("Store", value: "Demo")
+                    Button(role: .destructive) {
+                        isConfirmingOwnerSwitch = true
+                    } label: {
+                        Label("Switch to owner mode", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .accessibilityIdentifier("settings-switch-to-owner")
+                case .owner:
+                    LabeledContent("Store", value: "Owner")
+                    Text("Owner mode does not switch back to demo. Reinstall the app to see demo data again.")
+                        .font(SekebunTypography.caption)
+                        .foregroundStyle(.secondary)
+                case .unchosen:
+                    EmptyView()
+                }
+                if let switchErrorMessage {
+                    Text(switchErrorMessage)
+                        .font(SekebunTypography.caption)
+                        .foregroundStyle(SekebunVisualLanguage.signal)
                 }
             }
 
@@ -450,6 +512,16 @@ private struct SettingsView: View {
         .task {
             hasStoredKey = OpenAIKeyStore.shared.load() != nil
         }
+        .confirmationDialog(
+            "Delete demo data and switch to owner mode?",
+            isPresented: $isConfirmingOwnerSwitch,
+            titleVisibility: .visible
+        ) {
+            Button("Delete demo data and switch", role: .destructive) { switchToOwnerMode() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(destructiveSwitchSummary)
+        }
     }
 
     private var isKeyReady: Bool {
@@ -461,6 +533,25 @@ private struct SettingsView: View {
         hasStoredKey = didSave
         saveMessage = didSave ? "Saved securely in Keychain." : "Could not save the key."
         if didSave { apiKey = "" }
+    }
+
+    /// Names exactly what the destructive switch removes, per Design rule 4.
+    private var destructiveSwitchSummary: String {
+        let farmCount = allFarms.filter(\.isSynthetic).count
+        let cropCount = allCrops.filter(\.isSynthetic).count
+        let activityCount = allActivities.filter(\.isSynthetic).count
+        return "This permanently deletes \(farmCount) demo farm(s), \(cropCount) demo crop(s), and "
+            + "\(activityCount) demo record(s), along with their source evidence. This cannot be undone."
+    }
+
+    private func switchToOwnerMode() {
+        do {
+            try DemoDataEraser.eraseAll(in: modelContext)
+            storedModeRawValue = StoreMode.owner.rawValue
+            dismiss()
+        } catch {
+            switchErrorMessage = "Could not switch to owner mode: \(error.localizedDescription)"
+        }
     }
 }
 

@@ -33,8 +33,13 @@ private struct LaunchRouterView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(FarmRouting.activeFarmStorageKey) private var storedActiveFarmID = ""
+    @AppStorage(StoreMode.storageKey) private var storedModeRawValue = StoreMode.unchosen.rawValue
 
     private let arguments = ProcessInfo.processInfo.arguments
+
+    private var mode: StoreMode {
+        StoreMode.effective(storedRawValue: storedModeRawValue, arguments: arguments)
+    }
 
     var body: some View {
         Group {
@@ -42,14 +47,23 @@ private struct LaunchRouterView: View {
                 CP0DashboardPreviewView()
             } else if arguments.contains("--cp0-review") {
                 CP0ReviewPreviewView()
+            } else if mode == .unchosen {
+                // First launch. Show the choice; seed nothing until it is made.
+                StoreModeChoiceView { chosen in
+                    storedModeRawValue = chosen.rawValue
+                }
             } else {
                 AppShellView()
             }
         }
         .environment(\.sekebunPresentationTiming, .forLaunch(arguments: arguments))
-        .task {
+        // Keyed on mode so choosing demo for the first time seeds immediately,
+        // without waiting for the next app launch to notice the new value.
+        .task(id: mode) {
             guard !arguments.contains("--skip-seed") else { return }
-            try? CP1Fixtures.seedIfNeeded(in: modelContext)
+            if StoreMode.shouldSeedDemoFixtures(storedRawValue: storedModeRawValue, arguments: arguments) {
+                try? CP1Fixtures.seedIfNeeded(in: modelContext)
+            }
             await SharedInboxImporter.importPending(
                 in: modelContext,
                 activeFarmID: FarmRouting.storedActiveFarmID(from: storedActiveFarmID)
