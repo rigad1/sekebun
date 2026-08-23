@@ -8,6 +8,10 @@ options:
 
 settings:
   base:
+    # TODO(owner): replace with your Apple Developer Team ID before archiving for
+    # TestFlight. Found at developer.apple.com > Account > Membership details.
+    # Set here once, in base settings, so all four targets stay in agreement.
+    DEVELOPMENT_TEAM: REPLACE_WITH_TEAM_ID
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "18.0"
     TARGETED_DEVICE_FAMILY: "1"
@@ -47,10 +51,10 @@ targets:
       path: Sekebun/Sekebun.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.example.sekebun
+          - group.com.rigad.sekebun
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.sekebun
+        PRODUCT_BUNDLE_IDENTIFIER: com.rigad.sekebun
         PRODUCT_NAME: Sekebun
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_CFBundleDisplayName: Sekebun
@@ -87,10 +91,10 @@ targets:
       path: SekebunShare/SekebunShare.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.example.sekebun
+          - group.com.rigad.sekebun
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.sekebun.share
+        PRODUCT_BUNDLE_IDENTIFIER: com.rigad.sekebun.share
         PRODUCT_NAME: SekebunShare
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
@@ -105,7 +109,7 @@ targets:
       - path: SekebunTests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.sekebun.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.rigad.sekebun.tests
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sekebun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sekebun"
@@ -120,7 +124,7 @@ targets:
       - path: SekebunUITests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.sekebun.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.rigad.sekebun.uitests
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Sekebun

@@ -4,7 +4,7 @@ import Security
 final class OpenAIKeyStore: @unchecked Sendable {
     static let shared = OpenAIKeyStore()
 
-    private let service = "com.example.sekebun.openai"
+    private let service = "com.rigad.sekebun.openai"
     private let account = "responses-api"
 
     private init() {}

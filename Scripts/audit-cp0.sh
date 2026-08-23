@@ -4,7 +4,7 @@ set -euo pipefail
 
 readonly REPOSITORY_ROOT="${0:A:h:h}"
 readonly HISTORICAL_PRODUCT_NAME='na''di'
-readonly APP_GROUP="group.com.example.sekebun"
+readonly APP_GROUP="group.com.rigad.sekebun"
 
 cd "$REPOSITORY_ROOT"
 

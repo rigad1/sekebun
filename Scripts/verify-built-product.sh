@@ -4,16 +4,22 @@ set -euo pipefail
 
 readonly XCODE_DEVELOPER_DIR="/Applications/Xcode-beta.app/Contents/Developer"
 readonly REPOSITORY_ROOT="${0:A:h:h}"
-readonly APP_GROUP="group.com.example.sekebun"
+readonly APP_GROUP="group.com.rigad.sekebun"
 
 export DEVELOPER_DIR="$XCODE_DEVELOPER_DIR"
 cd "$REPOSITORY_ROOT"
+
+if rg --quiet --fixed-strings 'REPLACE_WITH_TEAM_ID' project.yml; then
+  print -u2 -- "DEVELOPMENT_TEAM is still the placeholder in project.yml."
+  print -u2 -- "Set your Apple Developer Team ID before verifying a release build."
+  exit 1
+fi
 
 build_settings="$(
   xcodebuild \
     -scheme Sekebun \
     -configuration Debug \
-    -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=27.0' \
+    -destination "platform=iOS Simulator,name=$(Scripts/pick-simulator.sh)" \
     -showBuildSettings
 )"
 
@@ -32,8 +38,8 @@ extension_path="$app_path/PlugIns/SekebunShare.appex"
 codesign --verify --deep --strict "$app_path"
 codesign --verify --strict "$extension_path"
 
-[[ "$(plutil -extract CFBundleIdentifier raw -o - "$app_path/Info.plist")" == "com.example.sekebun" ]]
-[[ "$(plutil -extract CFBundleIdentifier raw -o - "$extension_path/Info.plist")" == "com.example.sekebun.share" ]]
+[[ "$(plutil -extract CFBundleIdentifier raw -o - "$app_path/Info.plist")" == "com.rigad.sekebun" ]]
+[[ "$(plutil -extract CFBundleIdentifier raw -o - "$extension_path/Info.plist")" == "com.rigad.sekebun.share" ]]
 [[ "$(plutil -extract MinimumOSVersion raw -o - "$app_path/Info.plist")" == "18.0" ]]
 [[ "$(plutil -extract UIDeviceFamily.0 raw -o - "$app_path/Info.plist")" == "1" ]]
 

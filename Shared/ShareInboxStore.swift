@@ -15,7 +15,7 @@ struct SharedInboxPayload: Identifiable, Sendable {
 }
 
 enum ShareInboxStore {
-    static let appGroupID = "group.com.example.sekebun"
+    static let appGroupID = "group.com.rigad.sekebun"
 
     static func enqueue(text: String?, imageData: Data?) throws -> UUID {
         let id = UUID()

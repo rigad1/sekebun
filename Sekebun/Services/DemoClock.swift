@@ -47,7 +47,7 @@ struct ConfirmationCascadeEvent: Sendable, Equatable {
 }
 
 extension Notification.Name {
-    static let sekebunActivityConfirmed = Notification.Name("com.example.sekebun.activity-confirmed")
+    static let sekebunActivityConfirmed = Notification.Name("com.rigad.sekebun.activity-confirmed")
 }
 
 enum ConfirmationCascadeCenter {
