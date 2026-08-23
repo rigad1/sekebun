@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest installed Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "Using $newest"
+          sudo xcode-select -switch "$newest/Contents/Developer"
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install tools
+        run: brew install xcodegen ripgrep jq
+
+      - name: Repository audit
+        run: Scripts/audit-cp0.sh
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -project Sekebun.xcodeproj \
+            -scheme Sekebun \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Resolve simulator
+        id: sim
+        run: echo "name=$(Scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: |
+          xcodebuild \
+            -project Sekebun.xcodeproj \
+            -scheme Sekebun \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults.xcresult
+          retention-days: 7
+
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No generated Xcode project committed
+        run: |
+          if git ls-files | grep -q '\.xcodeproj/'; then
+            echo "::error::Sekebun.xcodeproj is generated from project.yml and must not be committed."
+            git ls-files | grep '\.xcodeproj/'
+            exit 1
+          fi
+
+      - name: No secrets committed
+        run: |
+          if git ls-files | grep -E 'Secrets\.xcconfig$'; then
+            echo "::error::Config/Secrets.xcconfig must never be committed."
+            exit 1
+          fi
+          if git grep -nIE 'sk-[A-Za-z0-9_-]{20,}' -- . ':!*.md' ':!.github/**'; then
+            echo "::error::Possible provider key committed."
+            exit 1
+          fi
+
+      - name: No whitespace errors
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          git diff --check "origin/${{ github.base_ref }}...HEAD"

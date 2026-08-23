@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <strong>Frictionless farm information management for smallholder teams.</strong><br>
-  Turn field messages, photos, and receipts into trusted operational records—without forcing farmers into spreadsheets.
+  <strong>A calm operating memory for a smallholder farm owner.</strong><br>
+  Turn field messages, photos, receipts, and documents into evidence-backed oil-palm and durian decisions.
 </p>
 
 <p align="center">
@@ -26,9 +26,15 @@
 
 ## Why Sekebun
 
-Smallholder farms already generate valuable data, but it often lives in chat messages, camera rolls, paper receipts, and people's memory. Sekebun meets teams where the work already happens. It accepts unstructured evidence, proposes structured farm activities, and keeps a person in control of every confirmed record.
+Smallholder farms already generate valuable data, but it often lives in chat messages, camera rolls, paper receipts, documents, and memory. Sekebun meets the owner where the work already happens. It accepts unstructured evidence, proposes structured outcomes, and keeps the owner in control of every confirmed record.
 
-The result is one calm, native place to understand multiple farms and crop blocks: what needs attention, what was harvested or sold, which payments are outstanding, where costs are rising, and what evidence supports each number.
+The product direction is intentionally narrow: oil palm first and durian second. The goal is one calm, native place to understand what needs attention, what was harvested or sold, which payments are outstanding, where costs are rising, and what evidence supports each number.
+
+## Current direction
+
+The checked-in app is a working prototype and still contains legacy four-crop synthetic fixtures. The active beta plan removes rice and coffee from normal product behavior while preserving old persisted values safely. Routing integrity, filed-only evidence, stable farm blocks, and a secure AI backend are planned before external TestFlight use.
+
+Start with [STRATEGY.md](STRATEGY.md), then see the [documentation map](docs/README.md) and [August TestFlight plan](docs/releases/2026-08-testflight.md). If you are going to contribute code, read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first.
 
 ## The core loop
 
@@ -42,8 +48,8 @@ flowchart LR
 
 1. **Capture anything.** Paste field notes, choose an image, or send content through the iOS share extension.
 2. **Watch it become structured.** The OpenAI Responses API extracts one or more typed activities using a strict JSON schema.
-3. **Review before writing.** Sekebun shows the original evidence, observed versus inferred fields, and confidence. Extraction never silently creates a farm record.
-4. **See the farm change.** A confirmed activity updates attention items, crop history, seasonal context, receivables, costs, and farm-aware chat.
+3. **Review before writing.** Sekebun shows the original evidence and a proposed record. Extraction never silently creates a farm record.
+4. **See the farm change.** A confirmed activity participates in farm history, analytics, attention rules, and farm-aware chat.
 
 Without an API key, bundled deterministic fixtures keep the complete review flow demoable offline.
 
@@ -86,8 +92,9 @@ Source evidence and extraction drafts are stored separately from confirmed activ
 
 Requirements:
 
-- macOS with Xcode capable of building iOS 18 apps
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.42 or newer
+- macOS with Xcode 26 or newer (iOS 18+ SDK)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.42 or newer — `brew install xcodegen`
+- [ripgrep](https://github.com/BurntSushi/ripgrep) and [jq](https://jqlang.github.io/jq/) for the repository scripts — `brew install ripgrep jq`
 - An iPhone Simulator
 - Optional: an OpenAI API key for live extraction and chat
 
@@ -99,6 +106,9 @@ open Sekebun.xcodeproj
 ```
 
 Choose the **Sekebun** scheme and run it on an iPhone Simulator.
+
+`Sekebun.xcodeproj` is generated from `project.yml` and is not tracked by Git. Run
+`xcodegen generate` after cloning and after any change to the file list.
 
 For live AI features, open Settings inside the app and save a key. It is stored in the iOS Keychain. You can also create a local ignored config:
 
@@ -118,6 +128,16 @@ xcodebuild \
   -destination 'generic/platform=iOS Simulator' \
   CODE_SIGNING_ALLOWED=NO \
   build
+```
+
+Run the tests against an installed simulator:
+
+```bash
+xcodebuild \
+  -project Sekebun.xcodeproj \
+  -scheme Sekebun \
+  -destination "platform=iOS Simulator,name=$(Scripts/pick-simulator.sh)" \
+  test
 ```
 
 ## Data and privacy

@@ -1,0 +1,79 @@
+# SwiftLint configuration for Sekebun.
+#
+# Calibrated against the 23k lines that already exist rather than against SwiftLint's
+# defaults, so adopting it produces a short, real list instead of thousands of warnings.
+# Measured at the time of writing: line length p95 = 87, p99 = 111.
+#
+# SwiftLint is optional and not a CI gate. Install it with `brew install swiftlint` and
+# run `swiftlint` from the repository root. Treat it as a drift alarm between two
+# contributors, not as an authority on taste.
+
+included:
+  - Sekebun
+  - SekebunShare
+  - SekebunTests
+  - SekebunUITests
+  - Shared
+
+excluded:
+  - Sekebun/PreviewArtifacts
+  - .build
+  - DerivedData
+
+line_length:
+  warning: 120
+  error: 200
+  ignores_comments: true
+  ignores_urls: true
+
+# Long view bodies and long fixture files are normal in this codebase.
+file_length:
+  warning: 700
+  error: 1400
+
+type_body_length:
+  warning: 450
+  error: 900
+
+function_body_length:
+  warning: 90
+  error: 200
+
+cyclomatic_complexity:
+  warning: 15
+  error: 25
+
+identifier_name:
+  min_length: 2
+  excluded: [id, up, to, at, on, ok, x, y]
+
+nesting:
+  type_level: 3
+
+disabled_rules:
+  # SwiftUI view builders legitimately nest deeply.
+  - multiple_closures_with_trailing_closure
+  # The codebase spells names out in full on purpose; this rule fights that.
+  - type_name
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - first_where
+  - last_where
+  - literal_expression_end_indentation
+  - operator_usage_whitespace
+  - redundant_nil_coalescing
+  - toggle_bool
+  - unneeded_parentheses_in_closure_argument
+  - vertical_whitespace_closing_braces
+  - yoda_condition
+
+# Force unwraps exist in seed and fixture code where the input is known-good.
+# Keep them out of app code paths.
+force_cast: warning
+force_try: warning
+force_unwrapping:
+  severity: warning
+
+reporter: emoji
