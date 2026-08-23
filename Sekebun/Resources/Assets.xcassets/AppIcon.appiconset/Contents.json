@@ -1,7 +1,19 @@
 {
   "images" : [
     {
-      "filename" : "sekebun-golden-carrot-1024.png",
+      "filename" : "sekebun-appicon-light-1024.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    },
+    {
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ],
+      "filename" : "sekebun-appicon-dark-1024.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
