@@ -39,7 +39,11 @@ into a plan, issue, or handoff.
 | --- | --- |
 | `main` | Integration branch. Always builds and passes tests. |
 | `feat/<slice>` / `fix/<slice>` / `docs/<slice>` | Your work. Short-lived. |
-| `master` | Archived pre-public history (CP0–CP4). Read-only, do not build on it. |
+| `archive/pre-squash-history` | The CP0–CP4 development history that `1e38684` squashed. Its tree is identical to that commit. Read-only. |
+| `master` | Strict ancestor of `archive/pre-squash-history`, kept only until someone confirms it can go. Do not build on it. |
+
+Both archive branches are local-only history. Nothing depends on them; they exist so the
+early development record is not lost to the squash.
 
 Never commit directly to `main`. Open a pull request, get one review, squash-merge.
 
