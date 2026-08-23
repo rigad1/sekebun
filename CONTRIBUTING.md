@@ -61,7 +61,7 @@ two people. Replace it with **claim before you write**:
    | Extraction + rules | `Sekebun/Services/Extraction*`, `RulesEngine`, `GoalAwareRules` |
    | Dashboards | `Sekebun/Services/Dashboard/`, `Sekebun/Views/Dashboard/` |
    | Scaffold / farm creation | `Sekebun/Services/Scaffold/`, `Sekebun/Views/Scaffold/` |
-   | Capture / review / inbox | `Sekebun/Views/Capture/`, `Review/`, `Inbox/` |
+   | Capture / review / inbox | `Sekebun/Views/Capture/`, `Sekebun/Views/Review/`, `Sekebun/Views/Inbox/` |
    | Design system | `Sekebun/Views/Components/Sekebun*.swift` |
 
 3. `Sekebun/Models/DomainModels.swift` (~1,200 lines) is the one file both of you will
