@@ -13,7 +13,10 @@ enum CP1Fixtures {
     static let palmScaleSeedVersion = "sekebun-palm-60ha-2701-v1"
     static let operationalAttentionSeedVersion = "sekebun-demo-actions-2701-v1"
     static let cp8SeedVersion = "sekebun-cp8-crop-archetypes-v2"
-    static let pendingReviewSeedVersion = "sekebun-cp4-pending-review-v1"
+    static let legacyPendingReviewSeedVersion = "sekebun-cp4-pending-review-v1"
+    static let pendingReviewSeedVersion = "sekebun-cp4-pending-review-v2"
+    static let blockSeedVersion = "sekebun-blocks-v1"
+    static let watchSeedVersion = "sekebun-observation-watch-v1"
     static let asOfDate = date(2026, 7, 18, hour: 9)
     static let windowStart = date(2025, 6, 1)
 
@@ -22,17 +25,37 @@ enum CP1Fixtures {
 
         let existingActivities = try context.fetch(FetchDescriptor<Activity>())
         let existingDrafts = try context.fetch(FetchDescriptor<ExtractionDraft>())
+        let legacyPendingFixture = existingDrafts.first { $0.id == legacyPendingDraftID }
+        let replaceableLegacyEvidence = legacyPendingFixture.flatMap(untouchedLegacyPendingEvidence)
+        let maySeedDurianObservation = legacyPendingFixture == nil || replaceableLegacyEvidence != nil
         let existingDraftIDs = Set(existingDrafts.map(\.id))
         let missingPendingFixtures = pendingReviewFixtures.filter {
-            !existingDraftIDs.contains(uuid(prefix: "71", suffix: $0.id))
+            let draftID = uuid(prefix: "71", suffix: $0.id)
+            if draftID == durianObservationDraftID && !maySeedDurianObservation {
+                return false
+            }
+            return !existingDraftIDs.contains(draftID)
         }
+        let existingBlocks = try context.fetch(FetchDescriptor<Block>())
+        let needsBlocks = !existingBlocks.contains(where: { $0.seedVersion == blockSeedVersion })
+        let needsWatch = !existingActivities.contains(where: { $0.seedVersion == watchSeedVersion })
         let hasCP8 = existingActivities.contains(where: { $0.seedVersion == cp8SeedVersion })
-        let needsCP1 = !existingActivities.contains(where: { $0.seedVersion == seedVersion })
-        let needsHistory = !existingActivities.contains(where: { $0.seedVersion == historySeedVersion })
+        // CP8 supersedes the earlier dashboard stories. Once its marker exists,
+        // do not recreate records that CP8 intentionally replaced.
+        let needsCP1 = !hasCP8 && !existingActivities.contains(where: { $0.seedVersion == seedVersion })
+        let needsHistory = !hasCP8 && !existingActivities.contains(where: { $0.seedVersion == historySeedVersion })
         let needsPalmScale = !hasCP8 && !existingActivities.contains(where: { $0.seedVersion == palmScaleSeedVersion })
         let needsOperationalAttention = !hasCP8 && !existingActivities.contains(where: { $0.seedVersion == operationalAttentionSeedVersion })
         let needsCP8 = !hasCP8
-        guard needsCP1 || needsHistory || needsPalmScale || needsOperationalAttention || needsCP8 || !missingPendingFixtures.isEmpty else { return }
+        guard needsCP1
+                || needsHistory
+                || needsPalmScale
+                || needsOperationalAttention
+                || needsCP8
+                || needsBlocks
+                || needsWatch
+                || replaceableLegacyEvidence != nil
+                || !missingPendingFixtures.isEmpty else { return }
 
         let farms = try context.fetch(FetchDescriptor<Farm>())
         guard let farm = farms.first(where: { $0.id == SeedData.farmID }) else {
@@ -43,6 +66,12 @@ enum CP1Fixtures {
         let cropsByID = Dictionary(uniqueKeysWithValues: crops.map { ($0.id, $0) })
 
         do {
+            // This is the one migration-safe exception to immutable evidence:
+            // replace only the exact, untouched synthetic v1 demo receipt. Any
+            // edited, confirmed, non-synthetic, or otherwise changed record stays.
+            if let replaceableLegacyEvidence {
+                context.delete(replaceableLegacyEvidence)
+            }
             // Scenario input, not an observed fact: the demo oil-palm operation is
             // modeled as 60 productive hectares so its estate-scale records and
             // owner-facing YTD revenue tell one coherent story.
@@ -50,6 +79,9 @@ enum CP1Fixtures {
             cropsByID[SeedData.durianID]?.currentStage = .growing
             cropsByID[SeedData.durianID]?.treeCount = 320
             cropsByID[SeedData.durianID]?.estimatedHarvestDate = date(2027, 11, 1)
+            if needsBlocks, let palm = cropsByID[SeedData.palmID] {
+                try insertPalmBlocks(for: palm, in: context)
+            }
             if needsCP1 {
                 for fixture in cp1ActivityFixtures {
                     guard let crop = cropsByID[fixture.cropID] else {
@@ -91,6 +123,14 @@ enum CP1Fixtures {
                     try insert(fixture, seedVersion: cp8SeedVersion, farm: farm, crop: crop, in: context)
                 }
             }
+            if needsWatch {
+                for fixture in observationWatchFixtures {
+                    guard let crop = cropsByID[fixture.cropID] else {
+                        throw CP1FixtureError.missingCrop(fixture.cropID)
+                    }
+                    try insert(fixture, seedVersion: watchSeedVersion, farm: farm, crop: crop, in: context)
+                }
+            }
             for fixture in missingPendingFixtures {
                 guard let crop = cropsByID[fixture.cropID] else {
                     throw CP1FixtureError.missingCrop(fixture.cropID)
@@ -114,10 +154,33 @@ enum CP1Fixtures {
         )
     }
 
-    static let fixtureActivityCount = cp8ActivityFixtures.count + coffeeHistory.count + riceHistory.count
     static let historicalActivityCount = historicalActivityFixtures.count
     static let bundledImageCount = Set(cp1ActivityFixtures.compactMap(\.imageName)).count
     static let pendingReviewFixtureCount = pendingReviewFixtures.count
+
+    /// Six ten-hectare zones for the demo estate's 60 productive hectares.
+    ///
+    /// Scenario input, not an observed fact: the demo farm is *producing*, so the
+    /// blocks carry no clearing or replanting records. They exist so block wording
+    /// in field messages ("Blok D") has something real to route to.
+    private static func insertPalmBlocks(for palm: Crop, in context: ModelContext) throws {
+        let labels = ["A", "B", "C", "D", "E", "F"]
+        guard palm.blocks.isEmpty else { return }
+        for (index, label) in labels.enumerated() {
+            let block = Block(
+                id: uuid(prefix: "81", suffix: index + 1),
+                crop: palm,
+                label: label,
+                areaHa: 10,
+                plantedAt: date(2018, 3, 1),
+                displayOrder: index,
+                isSynthetic: true,
+                seedVersion: blockSeedVersion,
+                createdAt: palm.createdAt
+            )
+            context.insert(block)
+        }
+    }
 
     private static func insert(
         _ fixture: FixtureActivity,
@@ -162,6 +225,18 @@ enum CP1Fixtures {
             proposedUnit: fixture.unit,
             proposedPricePerUnit: fixture.pricePerUnit,
             proposedTotalValue: fixture.totalValue,
+            proposedPaymentState: fixture.paymentState
+                ?? (fixture.type == .sell ? PaymentState.inferred(from: fixture.sourceText) : nil),
+            // Fixtures stand in for extractor output, so they classify the same way
+            // the deterministic extractor does rather than carrying a hand-set
+            // category the live path could never have produced.
+            proposedCostCategory: Activity.carriesCost(fixture.type)
+                ? CostCategory.inferred(from: fixture.type, notes: fixture.sourceText)
+                : nil,
+            proposedObservationCategory: fixture.type == .observation
+                ? ObservationCategory.inferred(from: fixture.sourceText)
+                : nil,
+            proposedLinkedActivityID: fixture.linkedFixtureID.map { uuid(prefix: "51", suffix: $0) },
             proposedNotes: fixture.sourceText,
             confidence: fixture.confidence,
             modelUsed: "synthetic-fixture",
@@ -247,6 +322,7 @@ enum CP1Fixtures {
             proposedUnit: fixture.unit,
             proposedPricePerUnit: fixture.pricePerUnit,
             proposedTotalValue: fixture.totalValue,
+            proposedPaymentState: fixture.paymentState,
             proposedNotes: fixture.proposedNotes ?? fixture.sourceText,
             confidence: fixture.confidence,
             modelUsed: "deterministic-demo",
@@ -255,6 +331,45 @@ enum CP1Fixtures {
             seedVersion: pendingReviewSeedVersion
         )
         context.insert(draft)
+    }
+
+    private static let legacyPendingDraftID = uuid(prefix: "71", suffix: 3)
+    private static let durianObservationDraftID = uuid(prefix: "71", suffix: 4)
+
+    /// Returns evidence only for the exact v1 demo receipt that Slice 2 replaced.
+    /// Deleting this evidence cascades only its single untouched synthetic draft.
+    private static func untouchedLegacyPendingEvidence(for draft: ExtractionDraft) -> SourceEvidence? {
+        guard draft.isSynthetic,
+              draft.seedVersion == legacyPendingReviewSeedVersion,
+              draft.status == .pending,
+              !draft.wasEditedByUser,
+              draft.confirmedActivityID == nil,
+              draft.confirmedActivity == nil,
+              draft.confirmedAt == nil,
+              draft.proposedFarmID == SeedData.farmID,
+              draft.proposedCropID == SeedData.palmID,
+              draft.proposedActivityType == .buyInput,
+              draft.proposedQuantity == 12,
+              draft.proposedUnit == "sacks",
+              draft.proposedPricePerUnit == nil,
+              draft.proposedTotalValue == 3_840_000,
+              draft.proposedNotes == legacyPendingReceiptText,
+              draft.failureMessage == nil,
+              let evidence = draft.evidence,
+              evidence.id == uuid(prefix: "61", suffix: 3),
+              evidence.isSynthetic,
+              evidence.seedVersion == legacyPendingReviewSeedVersion,
+              evidence.kind == .receipt,
+              evidence.channel == .app,
+              evidence.rawText == legacyPendingReceiptText,
+              evidence.sender == "Input Supplier",
+              evidence.imageData == nil,
+              evidence.activities.isEmpty,
+              evidence.drafts.count == 1,
+              evidence.drafts.first?.id == draft.id else {
+            return nil
+        }
+        return evidence
     }
 
     private static func loadBundledImage(named name: String) -> Data? {
@@ -293,31 +408,18 @@ enum CP1Fixtures {
     /// derived from it remains English.
     private static let cp1ActivityFixtures: [FixtureActivity] = [
         .init(1, SeedData.palmID, .harvest, 2026, 5, 20, "Panen Blok D 1.420 kg TBS, brondolan ikut ditimbang.", "Field Coordinator", 1_420, "kg", confidence: .high),
-        .init(2, SeedData.riceID, .observation, 2026, 5, 22, "Air petak timur cukup, tinggi tanaman rata-rata 24 cm.", "Field Reporter", confidence: .high),
-        .init(3, SeedData.coffeeID, .harvest, 2026, 5, 24, "Petik merah kopi Blok C dapat 318 kg cherry.", "Farm Administrator", 318, "kg", confidence: .high),
         .init(4, SeedData.durianID, .trim, 2026, 5, 27, "Pangkas cabang mati di Blok A, 26 pohon selesai.", "Field Manager", 26, "trees", confidence: .medium),
         .init(5, SeedData.palmID, .sell, 2026, 5, 29, "TBS 1.420 kg dijual Rp2.360/kg, potongan angkut sudah masuk.", "Field Coordinator", 1_420, "kg", 2_360, 3_351_200, confidence: .high),
-        .init(6, SeedData.riceID, .buyInput, 2026, 6, 1, "Beli urea 4 sak dan NPK 2 sak, total Rp1.920.000.", "Field Reporter", 6, "sacks", nil, 1_920_000, confidence: .high, imageName: "whatsapp-padi-input"),
         .init(7, SeedData.durianID, .observation, 2026, 6, 4, "Bunga Blok B mulai keluar, foto dari sisi jalan kebun.", "Field Manager", confidence: .medium, imageName: "whatsapp-durian-bunga"),
-        .init(8, SeedData.coffeeID, .sell, 2026, 6, 6, "Jual green bean 185 kg ke koperasi, Rp72.500/kg, sudah lunas.", "Farm Administrator", 185, "kg", 72_500, 13_412_500, confidence: .high),
         .init(9, SeedData.palmID, .harvest, 2026, 6, 8, "Panen Blok E 1.610 kg TBS, 7 janjang mentah dikembalikan.", "Field Coordinator", 1_610, "kg", confidence: .medium),
-        .init(10, SeedData.riceID, .fertilize, 2026, 6, 10, "Pemupukan petak F selesai, urea 3 sak dipakai.", "Field Reporter", 3, "sacks", confidence: .high),
         .init(11, SeedData.durianID, .spray, 2026, 6, 13, "Semprot jamur setelah hujan, campuran 16 liter untuk Blok A.", "Field Manager", 16, "liters", nil, 575_000, confidence: .medium),
         .init(12, SeedData.palmID, .sell, 2026, 6, 15, "TBS Blok E 1.610 kg, harga bersih Rp2.390/kg, pembayaran masuk.", "Field Coordinator", 1_610, "kg", 2_390, 3_847_900, confidence: .high),
-        .init(13, SeedData.coffeeID, .harvest, 2026, 6, 18, "Petik merah hari ini 344 kg cherry; hujan mulai jam tiga.", "Farm Administrator", 344, "kg", confidence: .high),
-        .init(14, SeedData.riceID, .observation, 2026, 6, 21, "Ada ulat di dua baris dekat saluran, belum luas.", "Field Reporter", confidence: .low),
         .init(15, SeedData.palmID, .fertilize, 2026, 6, 24, "Pupuk NPK Blok D, 38 sak selesai dibagi.", "Field Coordinator", 38, "sacks", nil, 11_780_000, confidence: .high),
         .init(16, SeedData.durianID, .observation, 2026, 6, 27, "Bunga lebih rapat, tapi ada bercak daun di 8 pohon Blok B.", "Field Manager", 8, "trees", confidence: .low),
-        .init(17, SeedData.coffeeID, .sell, 2026, 6, 29, "Green bean 198 kg, harga Rp73.000/kg. Pembayaran belum masuk.", "Farm Administrator", 198, "kg", 73_000, 14_454_000, confidence: .medium, imageName: "whatsapp-kopi-sale"),
         .init(18, SeedData.palmID, .harvest, 2026, 7, 1, "Panen gabungan D/E 1.540 kg TBS.", "Field Coordinator", 1_540, "kg", confidence: .high),
-        .init(19, SeedData.riceID, .spray, 2026, 7, 3, "Semprot ulat petak timur 12 tangki, kondisi sekarang terkendali.", "Field Reporter", 12, "tanks", nil, 430_000, confidence: .high),
         .init(20, SeedData.palmID, .sell, 2026, 7, 5, "TBS 1.540 kg x Rp2.380, potong angkut Rp150.000, dibayar tunai.", "Field Coordinator", 1_540, "kg", 2_380, 3_515_200, confidence: .high),
-        .init(21, SeedData.coffeeID, .harvest, 2026, 7, 7, "Petik selektif 401 kg cherry dari Blok C.", "Farm Administrator", 401, "kg", confidence: .high),
-        .init(22, SeedData.riceID, .fertilize, 2026, 7, 9, "Pemupukan susulan empat sak, semua petak selesai.", "Field Reporter", 4, "sacks", confidence: .high),
         .init(23, SeedData.durianID, .observation, 2026, 7, 11, "Bunga Blok A banyak rontok setelah hujan dua malam.", "Field Manager", confidence: .low),
         .init(24, SeedData.palmID, .harvest, 2026, 7, 13, "Panen Blok D/E 1.780 kg, mutu matang bagus.", "Field Coordinator", 1_780, "kg", confidence: .high),
-        .init(25, SeedData.coffeeID, .sell, 2026, 7, 14, "Jual 210 kg green bean Rp73.000/kg; pembayaran masih tertunda.", "Farm Administrator", 210, "kg", 73_000, 15_330_000, confidence: .medium),
-        .init(26, SeedData.riceID, .observation, 2026, 7, 16, "Padi rata dan hijau, air cukup; foto petak sore ini.", "Field Reporter", confidence: .high),
         .init(27, SeedData.palmID, .sell, 2026, 7, 17, "Jual 1.780 kg TBS harga Rp2.400/kg. Pembayaran belum diterima.", "Field Coordinator", 1_780, "kg", 2_400, 4_272_000, confidence: .medium),
         .init(28, SeedData.palmID, .observation, 2026, 7, 18, "Jalan angkut Blok E licin setelah hujan, truk masih bisa lewat.", "Field Coordinator", confidence: .high)
     ]
@@ -358,31 +460,32 @@ enum CP1Fixtures {
             unit: "kg",
             pricePerUnit: 2_350,
             totalValue: 4_347_500,
+            paymentState: .unpaid,
             confidence: .high
         ),
         .init(
-            id: 3,
-            cropID: SeedData.palmID,
-            type: .buyInput,
-            evidenceKind: .receipt,
+            id: 4,
+            cropID: SeedData.durianID,
+            type: .observation,
+            evidenceKind: .image,
             year: 2026,
             month: 7,
             day: 17,
             hour: 16,
             minute: 25,
-            sourceText: "Nota pupuk: NPK 12 sak untuk Blok D/E, total Rp 3.840.000.",
-            sender: "Input Supplier",
-            quantity: 12,
-            unit: "sacks",
-            totalValue: 3_840_000,
+            sourceText: "Foto daun durian Blok B: bercak terlihat setelah hujan.",
+            sender: "Field Manager",
             confidence: .medium
         )
     ]
 
+    private static let legacyPendingReceiptText =
+        "Nota pupuk: NPK 12 sak untuk Blok D/E, total Rp 3.840.000."
+
     /// Assumed operating history for chart continuity. IDs, dates, quantities,
     /// prices, and text are fixed so reseeding always produces identical rows.
     private static let historicalActivityFixtures: [FixtureActivity] =
-        palmHistory + coffeeHistory + riceHistory + durianHistory
+        palmHistory + durianHistory
 
     /// CP8's deterministic crop archetypes. Oil palm is a producing 60 ha estate;
     /// Durian is a two-year-old investment with costs and health evidence only.
@@ -400,14 +503,19 @@ enum CP1Fixtures {
             let kilograms = palmTonnes[index] * 1_000
             let rainy = (9...12).contains(month)
             let rainNote = rainy ? " Hujan terus, pengangkutan lambat dan sebagian buah busuk." : " Mutu matang dan pengangkutan normal."
+            let harvestDay = index == months.indices.last ? 14 : 24
+            let saleDay = index == months.indices.last ? 17 : 27
+            let paymentNote = index == months.indices.last
+                ? " pembayaran belum diterima."
+                : " pembayaran diterima."
             fixtures.append(.init(
-                2_000 + index * 10, SeedData.palmID, .harvest, year, month, 24,
+                2_000 + index * 10, SeedData.palmID, .harvest, year, month, harvestDay,
                 "[DATA DEMO SINTETIS CP8] Rekap panen sawit \(kilograms) kg TBS." + rainNote,
                 "Field Coordinator", Double(kilograms), "kg", confidence: .high
             ))
             fixtures.append(.init(
-                2_001 + index * 10, SeedData.palmID, .sell, year, month, 27,
-                "[DATA DEMO SINTETIS CP8] Penjualan TBS \(kilograms) kg @ Rp\(palmPrice)/kg; pembayaran diterima.",
+                2_001 + index * 10, SeedData.palmID, .sell, year, month, saleDay,
+                "[DATA DEMO SINTETIS CP8] Penjualan TBS \(kilograms) kg @ Rp\(palmPrice)/kg;" + paymentNote,
                 "Field Coordinator", Double(kilograms), "kg", palmPrice, kilograms * palmPrice, confidence: .high
             ))
             fixtures.append(.init(
@@ -535,36 +643,21 @@ enum CP1Fixtures {
         return fixtures
     }()
 
-    private static let coffeeHistory: [FixtureActivity] = [
-        .init(1_200, SeedData.coffeeID, .harvest, 2025, 6, 5, "[DATA DEMO SINTETIS] Petik merah awal musim 270 kg cherry.", "Farm Administrator", 270, "kg", confidence: .high),
-        .init(1_201, SeedData.coffeeID, .sell, 2025, 6, 9, "[DATA DEMO SINTETIS] Jual 150 kg green bean Rp70.000/kg.", "Farm Administrator", 150, "kg", 70_000, 10_500_000, confidence: .high),
-        .init(1_202, SeedData.coffeeID, .harvest, 2025, 6, 18, "[DATA DEMO SINTETIS] Petik merah 350 kg cherry.", "Farm Administrator", 350, "kg", confidence: .high),
-        .init(1_203, SeedData.coffeeID, .sell, 2025, 6, 24, "[DATA DEMO SINTETIS] Jual 190 kg green bean Rp70.500/kg.", "Farm Administrator", 190, "kg", 70_500, 13_395_000, confidence: .high),
-        .init(1_204, SeedData.coffeeID, .harvest, 2025, 7, 3, "[DATA DEMO SINTETIS] Puncak petik merah 410 kg cherry.", "Farm Administrator", 410, "kg", confidence: .high),
-        .init(1_205, SeedData.coffeeID, .sell, 2025, 7, 9, "[DATA DEMO SINTETIS] Jual 225 kg green bean Rp71.500/kg.", "Farm Administrator", 225, "kg", 71_500, 16_087_500, confidence: .high),
-        .init(1_206, SeedData.coffeeID, .harvest, 2025, 7, 20, "[DATA DEMO SINTETIS] Puncak petik kedua 440 kg cherry.", "Farm Administrator", 440, "kg", confidence: .high),
-        .init(1_207, SeedData.coffeeID, .sell, 2025, 7, 26, "[DATA DEMO SINTETIS] Jual 240 kg green bean Rp72.000/kg.", "Farm Administrator", 240, "kg", 72_000, 17_280_000, confidence: .high),
-        .init(1_208, SeedData.coffeeID, .harvest, 2025, 8, 6, "[DATA DEMO SINTETIS] Petik akhir musim 330 kg cherry.", "Farm Administrator", 330, "kg", confidence: .high),
-        .init(1_209, SeedData.coffeeID, .sell, 2025, 8, 12, "[DATA DEMO SINTETIS] Jual 180 kg green bean Rp72.000/kg.", "Farm Administrator", 180, "kg", 72_000, 12_960_000, confidence: .high),
-        .init(1_210, SeedData.coffeeID, .fertilize, 2025, 9, 18, "[DATA DEMO SINTETIS] Pupuk pascapanen kopi Blok C.", "Farm Administrator", 8, "sacks", nil, 2_400_000, confidence: .high),
-        .init(1_211, SeedData.coffeeID, .trim, 2025, 11, 6, "[DATA DEMO SINTETIS] Pangkas produksi dan sanitasi kebun kopi.", "Farm Administrator", nil, nil, nil, 1_100_000, confidence: .high),
-        .init(1_212, SeedData.coffeeID, .fertilize, 2026, 2, 17, "[DATA DEMO SINTETIS] Pupuk pembungaan kopi Blok C.", "Farm Administrator", 8, "sacks", nil, 2_550_000, confidence: .high),
-        .init(1_213, SeedData.coffeeID, .spray, 2026, 4, 9, "[DATA DEMO SINTETIS] Kendali penggerek buah menjelang panen.", "Farm Administrator", 12, "liters", nil, 620_000, confidence: .high)
-    ]
-
-    private static let riceHistory: [FixtureActivity] = [
-        .init(1_300, SeedData.riceID, .buyInput, 2025, 6, 2, "[DATA DEMO SINTETIS] Benih, pupuk dasar, dan olah lahan musim pertama.", "Field Reporter", nil, nil, nil, 2_400_000, confidence: .high),
-        .init(1_301, SeedData.riceID, .fertilize, 2025, 7, 8, "[DATA DEMO SINTETIS] Pemupukan susulan padi petak F.", "Field Reporter", 5, "sacks", nil, 1_400_000, confidence: .high),
-        .init(1_302, SeedData.riceID, .spray, 2025, 8, 3, "[DATA DEMO SINTETIS] Pengendalian wereng petak barat.", "Field Reporter", 10, "tanks", nil, 450_000, confidence: .high),
-        .init(1_303, SeedData.riceID, .harvest, 2025, 9, 16, "[DATA DEMO SINTETIS] Panen musim pertama 12.600 kg gabah kering panen.", "Field Reporter", 12_600, "kg", confidence: .high),
-        .init(1_304, SeedData.riceID, .sell, 2025, 9, 22, "[DATA DEMO SINTETIS] Jual 12.250 kg gabah Rp6.200/kg.", "Field Reporter", 12_250, "kg", 6_200, 75_950_000, confidence: .high),
-        .init(1_305, SeedData.riceID, .buyInput, 2025, 11, 4, "[DATA DEMO SINTETIS] Benih dan olah lahan musim kedua.", "Field Reporter", nil, nil, nil, 2_500_000, confidence: .high),
-        .init(1_306, SeedData.riceID, .fertilize, 2025, 12, 12, "[DATA DEMO SINTETIS] Pemupukan susulan musim kedua.", "Field Reporter", 5, "sacks", nil, 1_500_000, confidence: .high),
-        .init(1_307, SeedData.riceID, .spray, 2026, 1, 14, "[DATA DEMO SINTETIS] Pengendalian hama menjelang bunting.", "Field Reporter", 11, "tanks", nil, 480_000, confidence: .high),
-        .init(1_308, SeedData.riceID, .harvest, 2026, 2, 24, "[DATA DEMO SINTETIS] Panen musim kedua 11.950 kg gabah kering panen.", "Field Reporter", 11_950, "kg", confidence: .high),
-        .init(1_309, SeedData.riceID, .sell, 2026, 3, 1, "[DATA DEMO SINTETIS] Jual 11.600 kg gabah Rp6.300/kg.", "Field Reporter", 11_600, "kg", 6_300, 73_080_000, confidence: .high),
-        .init(1_310, SeedData.riceID, .buyInput, 2026, 4, 6, "[DATA DEMO SINTETIS] Benih dan olah lahan musim ketiga.", "Field Reporter", nil, nil, nil, 2_650_000, confidence: .high),
-        .init(1_311, SeedData.riceID, .fertilize, 2026, 5, 12, "[DATA DEMO SINTETIS] Pemupukan susulan musim ketiga.", "Field Reporter", 6, "sacks", nil, 1_700_000, confidence: .high)
+    /// The pest loop and the rain pattern, as records.
+    ///
+    /// One event, three views: the worm sighting is an observation, the insecticide
+    /// bought because of it is a cost **linked** to that observation, and the later
+    /// check is what closes the loop. The pest watch, the cost breakdown, and the
+    /// seasonality strip all read the same rows.
+    private static let observationWatchFixtures: [FixtureActivity] = [
+        .init(2_604, SeedData.durianID, .observation, 2025, 11, 8, "[DATA DEMO SINTETIS] Hujan deras sepanjang minggu; penyiraman dihentikan.", "Field Manager", confidence: .high),
+        .init(2_605, SeedData.durianID, .observation, 2025, 12, 14, "[DATA DEMO SINTETIS] Hujan terus-menerus, drainase Blok A tergenang.", "Field Manager", confidence: .high),
+        .init(2_606, SeedData.durianID, .observation, 2026, 1, 9, "[DATA DEMO SINTETIS] Curah hujan tinggi; irigasi tidak diperlukan bulan ini.", "Field Manager", confidence: .high),
+        .init(2_607, SeedData.durianID, .observation, 2026, 3, 22, "[DATA DEMO SINTETIS] Bercak daun muncul setelah kelembapan tinggi di Blok A.", "Field Manager", confidence: .medium),
+        .init(2_600, SeedData.durianID, .observation, 2026, 5, 28, "[DATA DEMO SINTETIS] Ulat pemakan daun terlihat di Blok B; sekitar 30 pohon terserang.", "Field Manager", confidence: .high),
+        .init(2_601, SeedData.durianID, .buyInput, 2026, 5, 30, "[DATA DEMO SINTETIS] Beli insektisida untuk pengendalian ulat di Blok B.", "Field Manager", 4, "liters", nil, 1_200_000, confidence: .high, linkedFixtureID: 2_600),
+        .init(2_602, SeedData.durianID, .observation, 2026, 6, 12, "[DATA DEMO SINTETIS] Pemeriksaan ulang Blok B: serangan ulat mereda setelah penyemprotan.", "Field Manager", confidence: .high),
+        .init(2_603, SeedData.durianID, .observation, 2026, 7, 10, "[DATA DEMO SINTETIS] Ulat kembali terlihat di beberapa pohon Blok A; belum ada tindakan.", "Field Manager", confidence: .medium)
     ]
 
     private static let durianHistory: [FixtureActivity] = [
@@ -605,6 +698,7 @@ private struct PendingReviewFixture {
     var unit: String? = nil
     var pricePerUnit: Int? = nil
     var totalValue: Int? = nil
+    var paymentState: PaymentState? = nil
     let confidence: ExtractionConfidence
 }
 
@@ -625,6 +719,10 @@ private struct FixtureActivity {
     let totalValue: Int?
     let confidence: ExtractionConfidence
     let imageName: String?
+    let paymentState: PaymentState?
+    /// The fixture whose confirmed activity this one follows up on. Fixtures are
+    /// inserted in array order, so a linked fixture must appear after its target.
+    let linkedFixtureID: Int?
 
     init(
         _ id: Int,
@@ -642,7 +740,9 @@ private struct FixtureActivity {
         confidence: ExtractionConfidence,
         imageName: String? = nil,
         hour: Int = 8,
-        minute: Int = 0
+        minute: Int = 0,
+        paymentState: PaymentState? = nil,
+        linkedFixtureID: Int? = nil
     ) {
         self.id = id
         self.cropID = cropID
@@ -660,6 +760,8 @@ private struct FixtureActivity {
         self.totalValue = totalValue
         self.confidence = confidence
         self.imageName = imageName
+        self.paymentState = paymentState
+        self.linkedFixtureID = linkedFixtureID
     }
 }
 

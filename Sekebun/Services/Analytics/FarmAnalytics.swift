@@ -26,6 +26,42 @@ struct CropPerformanceSummary: Equatable, Sendable {
     var net: Int { revenue - costs }
 }
 
+/// One inspectable month of confirmed activity for a single active farm.
+/// This is a projection, never a persisted report snapshot.
+struct MonthlyFarmReview: Equatable, Sendable {
+    let month: Date
+    let generatedAt: Date
+    let revenue: Int
+    let costs: Int
+    let harvestedKilograms: Double
+    let confirmedRecordCount: Int
+    let evidenceSourceCount: Int
+    let unpaidReceivables: Int
+    let activityCounts: [MonthlyActivityCount]
+    let crops: [MonthlyCropReview]
+
+    var net: Int { revenue - costs }
+}
+
+struct MonthlyActivityCount: Identifiable, Equatable, Sendable {
+    var id: ActivityType { activityType }
+    let activityType: ActivityType
+    let count: Int
+}
+
+struct MonthlyCropReview: Identifiable, Equatable, Sendable {
+    let cropID: UUID
+    let cropName: String
+    let cropType: CropType
+    let harvestedKilograms: Double
+    let revenue: Int
+    let costs: Int
+    let confirmedRecordCount: Int
+
+    var id: UUID { cropID }
+    var net: Int { revenue - costs }
+}
+
 /// Inspectable, side-effect-free aggregation of confirmed activities.
 ///
 /// Revenue is a confirmed sale value. Costs are confirmed input, fertilizer,
@@ -91,6 +127,64 @@ enum FarmAnalytics {
         )
     }
 
+    static func monthlyReview(
+        farmID: UUID,
+        activities: [Activity],
+        crops: [Crop],
+        month: Date,
+        generatedAt: Date,
+        calendar: Calendar = localCalendar
+    ) -> MonthlyFarmReview {
+        let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: month)) ?? month
+        let monthEnd = calendar.date(byAdding: .month, value: 1, to: monthStart) ?? monthStart
+        let periodEnd = min(generatedAt, monthEnd.addingTimeInterval(-1))
+        let supportedCrops = crops.filter { $0.type.isSupportedInBeta }
+        let supportedCropIDs = Set(supportedCrops.map(\.id))
+        let scopedActivities = activities.filter { $0.farmID == farmID }
+        let monthActivities = scopedActivities.filter { activity in
+            activity.date >= monthStart && activity.date <= periodEnd &&
+                (activity.cropID == nil || supportedCropIDs.contains(activity.cropID!))
+        }
+
+        let activityCounts = ActivityType.allCases.compactMap { type -> MonthlyActivityCount? in
+            let count = monthActivities.filter { $0.activityType == type }.count
+            return count == 0 ? nil : MonthlyActivityCount(activityType: type, count: count)
+        }
+        let cropReviews = supportedCrops
+            .sorted { $0.type.presentationOrder < $1.type.presentationOrder }
+            .map { crop in
+                let cropActivities = monthActivities.filter { $0.cropID == crop.id }
+                return MonthlyCropReview(
+                    cropID: crop.id,
+                    cropName: crop.name,
+                    cropType: crop.type,
+                    harvestedKilograms: cropActivities.reduce(0) { $0 + harvestedKilograms(for: $1) },
+                    revenue: cropActivities.reduce(0) { $0 + revenueValue(for: $1) },
+                    costs: cropActivities.reduce(0) { $0 + costValue(for: $1) },
+                    confirmedRecordCount: cropActivities.count
+                )
+            }
+
+        let unpaidReceivables = RulesEngine.outstandingReceivableActivities(
+            activities: scopedActivities,
+            crops: supportedCrops,
+            asOf: periodEnd
+        ).reduce(0) { $0 + (FarmAnalytics.revenueValue(for: $1)) }
+
+        return MonthlyFarmReview(
+            month: monthStart,
+            generatedAt: generatedAt,
+            revenue: monthActivities.reduce(0) { $0 + revenueValue(for: $1) },
+            costs: monthActivities.reduce(0) { $0 + costValue(for: $1) },
+            harvestedKilograms: monthActivities.reduce(0) { $0 + harvestedKilograms(for: $1) },
+            confirmedRecordCount: monthActivities.count,
+            evidenceSourceCount: Set(monthActivities.map(\.evidenceID)).count,
+            unpaidReceivables: unpaidReceivables,
+            activityCounts: activityCounts,
+            crops: cropReviews
+        )
+    }
+
     static func revenueValue(for activity: Activity) -> Int {
         guard activity.activityType == .sell else { return 0 }
         return monetaryValue(for: activity)
@@ -98,7 +192,9 @@ enum FarmAnalytics {
 
     static func costValue(for activity: Activity) -> Int {
         switch activity.activityType {
-        case .buyInput, .fertilize, .spray, .trim:
+        // Land work is spend the same way an input purchase is: the clearing crew
+        // is paid, so the money belongs in costs, not in a separate ledger.
+        case .buyInput, .fertilize, .spray, .trim, .clearLand, .plant:
             monetaryValue(for: activity)
         case .sell, .harvest, .transferMoney, .observation:
             0

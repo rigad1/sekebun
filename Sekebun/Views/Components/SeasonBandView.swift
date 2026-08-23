@@ -4,122 +4,152 @@ enum SeasonBandSize {
     case mini
     case medium
 
-    var trackHeight: CGFloat { self == .mini ? 14 : 28 }
+    var trackHeight: CGFloat { self == .mini ? 8 : 18 }
     var showsMonths: Bool { self == .medium }
 }
 
+/// Where a crop sits in its year.
+///
+/// Palm and durian need different instruments. Durian has real seasons, so it gets a
+/// twelve-month phase band. Palm harvests on a roughly fortnightly cadence all year —
+/// drawing that as a solid green bar says nothing, so palm instead gets a strip of
+/// harvest cycles with the current one lit and the rest reading as past or upcoming.
 struct SeasonBandView: View {
     let cropType: CropType
     var size: SeasonBandSize = .medium
     var referenceDate: Date = CP1Fixtures.asOfDate
     var showsNowLabel = false
     var isPulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var nowOpacity: Double = 1
 
     private var definition: CropSeasonDefinition { .definition(for: cropType) }
 
     var body: some View {
+        Group {
+            if cropType == .sawit {
+                cycleStrip
+            } else {
+                phaseBand
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(cropType.displayName) season")
+        .accessibilityValue("\(cropType.currentSeasonLabel). \(definition.accessibilitySummary)")
+        .brightness(isPulsing ? 0.10 : 0)
+        .animation(.easeOut(duration: 0.32), value: isPulsing)
+    }
+
+    // MARK: - Palm: harvest cycles
+
+    private var cycleStrip: some View {
+        let index = currentCycleIndex
+        return HStack(spacing: 2) {
+            ForEach(0..<Self.cycleCount, id: \.self) { cycle in
+                Capsule(style: .continuous)
+                    .fill(cycleFill(cycle, current: index))
+                    .frame(height: cycle == index ? size.trackHeight : size.trackHeight * 0.62)
+                    .frame(maxWidth: .infinity)
+                    .opacity(cycle == index ? nowOpacity : 1)
+            }
+        }
+        .frame(height: size.trackHeight)
+        .onAppear {
+            // Palm is harvested on a repeating cadence, so the current cycle is a live
+            // position rather than a static highlight. A slow breath says "now" the way
+            // a cursor does; it stops entirely under Reduce Motion.
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                nowOpacity = 0.55
+            }
+        }
+    }
+
+    private func cycleFill(_ cycle: Int, current: Int) -> Color {
+        if cycle == current { return cropType.accentColor }
+        if cycle < current { return cropType.accentColor.opacity(0.42) }
+        return cropType.accentColor.opacity(0.16)
+    }
+
+    /// Palm is harvested on a repeating cadence rather than by calendar month, so the
+    /// strip counts completed cycles since the start of the year.
+    private var currentCycleIndex: Int {
+        let calendar = Self.localCalendar
+        let day = calendar.ordinality(of: .day, in: .year, for: referenceDate) ?? 1
+        return min(Self.cycleCount - 1, max(0, (day - 1) / Self.cycleLengthDays))
+    }
+
+    private static let cycleLengthDays = 14
+    private static let cycleCount = 26
+
+    // MARK: - Durian and others: month phases
+
+    private var phaseBand: some View {
         VStack(spacing: size == .mini ? 0 : 6) {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     HStack(spacing: 2) {
                         ForEach(1...12, id: \.self) { month in
-                            monthTrack(month)
+                            Capsule(style: .continuous)
+                                .fill(fill(for: definition.phase(in: month)))
+                                .frame(height: height(for: definition.phase(in: month)))
                                 .frame(maxWidth: .infinity)
                         }
                     }
 
                     Rectangle()
-                        .fill(.primary)
-                        .frame(width: 2, height: size.trackHeight + 8)
-                        .offset(x: markerOffset(totalWidth: proxy.size.width) - 1)
+                        .fill(.primary.opacity(0.7))
+                        .frame(width: 1.5, height: size.trackHeight + 6)
+                        .offset(x: markerOffset(totalWidth: proxy.size.width))
                         .accessibilityHidden(true)
-
-                    if size == .medium {
-                        Circle()
-                            .fill(.primary)
-                            .frame(width: 6, height: 6)
-                            .offset(x: markerOffset(totalWidth: proxy.size.width) - 3, y: -3)
-                            .accessibilityHidden(true)
-                    }
 
                     if showsNowLabel {
                         Text("Now")
-                            .font(.system(size: 8, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.primary)
+                            .font(SekebunTypography.provenance)
+                            .foregroundStyle(.secondary)
                             .fixedSize()
-                            .padding(.horizontal, 2)
-                            .background(Color(uiColor: .secondarySystemBackground))
-                            .offset(
-                                x: nowLabelOffset(totalWidth: proxy.size.width),
-                                y: -2
-                            )
+                            .offset(x: nowLabelOffset(totalWidth: proxy.size.width), y: -14)
                             .accessibilityHidden(true)
                     }
                 }
-                .frame(height: size.trackHeight + 8)
-                .drawingGroup()
-                .accessibilityHidden(true)
+                .frame(height: size.trackHeight + 6)
             }
-            .frame(height: size.trackHeight + 8)
+            .frame(height: size.trackHeight + 6)
 
             if size.showsMonths {
                 HStack(spacing: 0) {
                     ForEach(Array(Calendar.current.veryShortMonthSymbols.enumerated()), id: \.offset) { _, month in
                         Text(month)
-                            .font(.caption2.monospaced())
+                            .font(SekebunTypography.provenance.monospaced())
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                     }
                 }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(cropType.displayName) season")
-        .accessibilityValue("\(cropType.currentSeasonLabel). \(definition.accessibilitySummary)")
-        .scaleEffect(isPulsing ? 1.018 : 1)
-        .brightness(isPulsing ? 0.10 : 0)
-        .shadow(color: cropType.accentColor.opacity(isPulsing ? 0.34 : 0), radius: 7)
-    }
-
-    @ViewBuilder
-    private func monthTrack(_ month: Int) -> some View {
-        let phase = definition.phase(in: month)
-        if cropType == .sawit {
-            HStack(spacing: 2) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Capsule().fill(cropType.accentColor.opacity(0.82))
-                }
-            }
-            .frame(height: phase == .primary ? 8 : 6)
-        } else {
-            Capsule(style: .continuous)
-                .fill(fill(for: phase))
-                .frame(height: height(for: phase))
-        }
     }
 
     private func fill(for phase: SeasonPhase) -> Color {
         switch phase {
         case .primary: cropType.accentColor.opacity(0.88)
-        case .secondary: cropType.accentColor.opacity(0.30)
-        case .quiet: Color.primary.opacity(0.09)
+        case .secondary: cropType.accentColor.opacity(0.34)
+        case .quiet: Color.primary.opacity(0.08)
         }
     }
 
     private func height(for phase: SeasonPhase) -> CGFloat {
         switch (size, phase) {
-        case (.mini, .primary): 10
+        case (.mini, .primary): 8
         case (.mini, .secondary): 6
         case (.mini, .quiet): 4
         case (.medium, .primary): 18
-        case (.medium, .secondary): 11
-        case (.medium, .quiet): 6
+        case (.medium, .secondary): 12
+        case (.medium, .quiet): 7
         }
     }
 
     private func markerOffset(totalWidth: CGFloat) -> CGFloat {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Jakarta")!
+        let calendar = Self.localCalendar
         let month = calendar.component(.month, from: referenceDate)
         let day = calendar.component(.day, from: referenceDate)
         let dayCount = calendar.range(of: .day, in: .month, for: referenceDate)?.count ?? 30
@@ -127,7 +157,13 @@ struct SeasonBandView: View {
     }
 
     private func nowLabelOffset(totalWidth: CGFloat) -> CGFloat {
-        min(max(markerOffset(totalWidth: totalWidth) - 11, 0), max(0, totalWidth - 22))
+        min(max(markerOffset(totalWidth: totalWidth) - 11, 0), max(0, totalWidth - 26))
+    }
+
+    private static var localCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Jakarta") ?? .current
+        return calendar
     }
 }
 
@@ -156,7 +192,7 @@ struct SeasonBandLegend: View {
                 LegendItem(mark: .offSeason, label: "off-season")
             }
         }
-        .font(.caption2)
+        .font(SekebunTypography.provenance)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -246,13 +282,13 @@ struct AllCropSeasonBandsView: View {
             ForEach(crops) { crop in
                 HStack(spacing: 11) {
                     Image(systemName: crop.type.symbolName)
-                        .font(.caption.weight(.semibold))
+                        .font(SekebunTypography.caption.weight(.semibold))
                         .foregroundStyle(crop.type.accentColor)
                         .frame(width: 24)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(crop.name)
-                            .font(.caption.weight(.semibold))
+                            .font(SekebunTypography.caption.weight(.semibold))
                         SeasonBandView(cropType: crop.type, size: .mini)
                     }
                 }

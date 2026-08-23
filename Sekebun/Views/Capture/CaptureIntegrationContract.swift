@@ -3,7 +3,7 @@ import SwiftUI
 
 /// User-selected context carried into capture. This is presentation context rather
 /// than inferred evidence: the review screen remains the final authority.
-struct CapturePrefill: Identifiable {
+struct CapturePrefill: Identifiable, Hashable, Sendable {
     let id = UUID()
     let cropID: UUID
     let cropName: String
@@ -18,23 +18,40 @@ struct CaptureReviewFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draft: ExtractionDraft?
 
+    let activeFarmID: UUID?
     let prefill: CapturePrefill?
     let startWithSample: Bool
+    let extractor: CaptureExtractionCoordinator.Extractor
 
-    init(prefill: CapturePrefill? = nil, startWithSample: Bool = false) {
+    init(
+        activeFarmID: UUID? = nil,
+        prefill: CapturePrefill? = nil,
+        startWithSample: Bool = false,
+        extractor: @escaping CaptureExtractionCoordinator.Extractor = { input, destination in
+            await ExtractionService.shared.extract(input, destination: destination)
+        }
+    ) {
+        self.activeFarmID = activeFarmID
         self.prefill = prefill
         self.startWithSample = startWithSample
+        self.extractor = extractor
     }
 
     var body: some View {
         ZStack {
             if let draft {
                 NavigationStack {
-                    ReviewProposalView(draft: draft, onConfirmed: { _ in dismiss() })
+                    ReviewProposalView(activeFarmID: activeFarmID, draft: draft, onConfirmed: { _ in dismiss() })
                 }
-                .transition(reviewTransition)
+                .transition(.opacity)
             } else {
-                CaptureFlowView(prefill: prefill, startWithSample: startWithSample, onDraftReady: { self.draft = $0 })
+                CaptureFlowView(
+                    activeFarmID: activeFarmID,
+                    prefill: prefill,
+                    startWithSample: startWithSample,
+                    extractor: extractor,
+                    onDraftReady: { self.draft = $0 }
+                )
                     .transition(.opacity)
             }
         }
@@ -44,8 +61,4 @@ struct CaptureReviewFlow: View {
         )
     }
 
-    private var reviewTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .scale(scale: 0.98).combined(with: .opacity)
-    }
 }

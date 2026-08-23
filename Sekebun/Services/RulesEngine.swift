@@ -14,6 +14,45 @@ enum AttentionReason: String, Sendable {
     case staleEvidence
     case fertilizerDue
     case pruningDue
+
+    // MARK: Goal-aware
+    //
+    // A dashboard's goal registers the rules that argue toward it. All of these are
+    // pure functions over confirmed data, and each keeps the same contract as the
+    // rules above: a plain-language reason, a link to its records, and an action
+    // that routes through capture and review.
+    case programPace
+    case rotationGap
+    case treatmentFollowUp
+    case costAnomaly
+    case observationSpike
+    case baselineMissing
+    /// The records imply the screen should change shape. Never auto-applied — it
+    /// prefills the tune sheet and the owner decides.
+    case stageTransition
+}
+
+extension AttentionReason {
+    var symbolName: String {
+        switch self {
+        case .receivable: "banknote"
+        case .lowConfidence: "questionmark.circle"
+        case .staleEvidence: "clock"
+        case .fertilizerDue: "drop"
+        case .pruningDue: "scissors"
+        case .programPace: "calendar.badge.exclamationmark"
+        case .rotationGap: "basket"
+        case .treatmentFollowUp: "cross.case"
+        case .costAnomaly: "chart.line.uptrend.xyaxis"
+        case .observationSpike: "eye.trianglebadge.exclamationmark"
+        case .baselineMissing: "square.dashed"
+        case .stageTransition: "arrow.triangle.branch"
+        }
+    }
+
+    /// Whether this item is an offer to reshape the screen rather than a field
+    /// action. The dashboard routes these to the tune sheet, never to capture.
+    var opensTuneSheet: Bool { self == .stageTransition || self == .baselineMissing }
 }
 
 struct AttentionItem: Identifiable, Equatable, Sendable {
@@ -35,16 +74,21 @@ enum RulesEngine {
         crops: [Crop],
         asOf: Date
     ) -> [AttentionItem] {
-        let relevant = activities.filter { $0.date <= asOf }
+        let supportedCrops = crops.filter { $0.type.isSupportedInBeta }
+        let supportedCropIDs = Set(supportedCrops.map(\.id))
+        let relevant = activities.filter { activity in
+            guard activity.date <= asOf else { return false }
+            guard let cropID = activity.cropID else { return true }
+            return supportedCropIDs.contains(cropID)
+        }
         var output: [AttentionItem] = []
 
-        for crop in crops {
+        for crop in supportedCrops {
             let cropActivities = relevant
                 .filter { $0.cropID == crop.id }
                 .sorted { $0.date > $1.date }
 
-            if let unpaid = cropActivities.first(where: isUnpaidSale),
-               !hasLaterPaymentConfirmation(for: unpaid, in: cropActivities) {
+            if let unpaid = outstandingReceivable(for: cropActivities) {
                 output.append(
                     AttentionItem(
                         id: "receivable-\(unpaid.id.uuidString)",
@@ -108,8 +152,30 @@ enum RulesEngine {
         }
     }
 
+    /// Returns the latest still-unconfirmed sale for each supported crop.
+    /// Kept public so reporting can show the same receivable total as Today.
+    static func outstandingReceivableActivities(
+        activities: [Activity],
+        crops: [Crop],
+        asOf: Date
+    ) -> [Activity] {
+        let supportedCrops = crops.filter { $0.type.isSupportedInBeta }
+        let supportedCropIDs = Set(supportedCrops.map(\.id))
+        return supportedCrops.compactMap { crop in
+            let cropActivities = activities
+                .filter { activity in
+                    activity.date <= asOf && activity.cropID == crop.id && supportedCropIDs.contains(crop.id)
+                }
+                .sorted { $0.date > $1.date }
+            return outstandingReceivable(for: cropActivities)
+        }
+    }
+
     private static func isUnpaidSale(_ activity: Activity) -> Bool {
         guard activity.activityType == .sell else { return false }
+        if let paymentState = activity.paymentState {
+            return paymentState != .paid
+        }
         let normalized = activity.notes?.lowercased() ?? ""
         return [
             "belum masuk",
@@ -117,6 +183,13 @@ enum RulesEngine {
             "masih tertunda",
             "payment pending"
         ].contains(where: normalized.contains)
+    }
+
+    private static func outstandingReceivable(for activities: [Activity]) -> Activity? {
+        guard let unpaid = activities.first(where: isUnpaidSale),
+              !hasLaterPaymentConfirmation(for: unpaid, in: activities)
+        else { return nil }
+        return unpaid
     }
 
     private static func operationalAction(for crop: Crop, in activities: [Activity]) -> AttentionItem? {
@@ -132,7 +205,7 @@ enum RulesEngine {
                 reason: .fertilizerDue,
                 severity: .warning,
                 title: "Fertilizer required for oil palm",
-                detail: "The synthetic agronomy check marks the next fertilizer round as due for the 60 ha operation.",
+                detail: "A leaf check marks the next fertilizer round as due for the 60 ha operation.",
                 evidenceDate: evidence.date
             )
         case .durian:
@@ -146,7 +219,7 @@ enum RulesEngine {
                 reason: .pruningDue,
                 severity: .warning,
                 title: "Pruning required for durian",
-                detail: "The synthetic flower-health check calls for targeted pruning before fruit set.",
+                detail: "A flower-health check calls for targeted pruning before fruit set.",
                 evidenceDate: evidence.date
             )
         case .kopi, .padi:
@@ -166,7 +239,7 @@ enum RulesEngine {
         guard let total = activity.totalValue else {
             return "A sale is recorded but payment is still unconfirmed."
         }
-        return "Rp\(formatIDR(total)) remains unconfirmed from the latest sale."
+        return "\(SekebunFormatters.money(total)) remains unconfirmed from the latest sale."
     }
 
     private static func freshnessLimitDays(for crop: CropType) -> Int {
@@ -188,11 +261,4 @@ enum RulesEngine {
         ).day ?? 0
     }
 
-    private static func formatIDR(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.groupingSeparator = "."
-        formatter.locale = Locale(identifier: "id_ID")
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
-    }
 }

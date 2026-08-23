@@ -8,28 +8,29 @@ enum AppTab: Hashable {
     case chat
 }
 
-/// A deliberately feature-neutral bridge so capture and settings can be wired
-/// without making the shell own either feature's presentation state.
-enum ShellRequest: String, Sendable, Identifiable {
+enum ShellRequest: Hashable, Sendable, Identifiable {
     case capture
+    case capturePrefilled(CapturePrefill)
     case sampleCapture
+    case addFarm
     case settings
 
-    var id: String { rawValue }
-}
-
-extension Notification.Name {
-    static let sekebunShellRequest = Notification.Name("com.example.sekebun.shell-request")
+    var id: Self { self }
 }
 
 struct AppShellView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sekebunPresentationTiming) private var presentationTiming
+    @AppStorage(FarmRouting.activeFarmStorageKey) private var storedActiveFarmID = ""
+    @Query(sort: \Farm.createdAt) private var farms: [Farm]
     @Query(sort: \Crop.createdAt) private var crops: [Crop]
+    @Query(sort: \ExtractionDraft.createdAt, order: .reverse) private var drafts: [ExtractionDraft]
     private let previewCropType: CropType?
     @State private var selectedTab: AppTab
     @State private var presentedRequest: ShellRequest?
     @State private var confirmationToast: ConfirmationCascadeEvent?
     @State private var toastTask: Task<Void, Never>?
+    @AccessibilityFocusState private var receiptIsFocused: Bool
 
     init() {
         let requestedScreen = ProcessInfo.processInfo.environment["SEKEBUN_PREVIEW_SCREEN"]
@@ -49,7 +50,12 @@ struct AppShellView: View {
 
     @ViewBuilder
     var body: some View {
-        if let previewCropType, let crop = crops.first(where: { $0.type == previewCropType }) {
+        if
+            let previewCropType,
+            let activeFarmID,
+            let crop = FarmRouting.crops(activeFarmID: activeFarmID, from: crops)
+                .first(where: { $0.type == previewCropType })
+        {
             NavigationStack { CropDetailView(crop: crop) }
         } else {
             tabShell
@@ -58,66 +64,82 @@ struct AppShellView: View {
 
     private var tabShell: some View {
         TabView(selection: $selectedTab) {
-            NavigationStack {
-                TodayView()
-                    .toolbar { ShellToolbar(scope: .today) }
+            Tab("Today", systemImage: "sun.max", value: AppTab.today) {
+                NavigationStack {
+                    TodayView(
+                        activeFarmID: activeFarmID,
+                        onSelectTab: { selectedTab = $0 },
+                        onCapture: { prefill in
+                            presentedRequest = prefill.map(ShellRequest.capturePrefilled) ?? .capture
+                        }
+                    )
+                    .toolbar { shellToolbar(scope: .today) }
+                }
             }
-            .tabItem { Label("Today", systemImage: "sun.max") }
-            .tag(AppTab.today)
 
-            NavigationStack {
-                KebunView()
-                    .toolbar { ShellToolbar(scope: .kebun) }
+            Tab("Farm", systemImage: "leaf", value: AppTab.kebun) {
+                NavigationStack {
+                    KebunView(
+                        activeFarmID: activeFarmID,
+                        onRecord: { presentedRequest = .capturePrefilled($0) }
+                    )
+                    .toolbar { shellToolbar(scope: .kebun) }
+                }
             }
-            .tabItem { Label("Farm", systemImage: "square.stack.3d.up") }
-            .tag(AppTab.kebun)
 
-            NavigationStack {
-                InboxView()
-                    .toolbar { ShellToolbar(scope: .inbox) }
+            Tab("Inbox", systemImage: "tray", value: AppTab.inbox) {
+                NavigationStack {
+                    InboxView(activeFarmID: activeFarmID)
+                        .toolbar { shellToolbar(scope: .inbox) }
+                }
             }
-            .tabItem { Label("Inbox", systemImage: "tray") }
-            .tag(AppTab.inbox)
+            .badge(decisionCount)
 
-            NavigationStack {
-                ChatView()
-                    .toolbar { ShellToolbar(scope: .chat) }
+            Tab("Chat", systemImage: "bubble.left.and.text.bubble.right", value: AppTab.chat) {
+                NavigationStack {
+                    ChatView(activeFarmID: activeFarmID)
+                        .toolbar { shellToolbar(scope: .chat) }
+                }
             }
-            .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
-            .tag(AppTab.chat)
         }
-        .tint(.green)
-        .sensoryFeedback(.selection, trigger: selectedTab)
-        .onReceive(NotificationCenter.default.publisher(for: .sekebunShellRequest)) { notification in
-            guard
-                let rawValue = notification.userInfo?["request"] as? String,
-                let request = ShellRequest(rawValue: rawValue)
-            else { return }
-            presentedRequest = request
-        }
+        .tint(SekebunVisualLanguage.accent)
+        .sensoryFeedback(SekebunHaptic.detent, trigger: selectedTab)
+        .sensoryFeedback(SekebunHaptic.confirmed, trigger: confirmationToast?.activityID)
         .onReceive(NotificationCenter.default.publisher(for: .sekebunActivityConfirmed)) { notification in
             guard let event = ConfirmationCascadeCenter.event(from: notification) else { return }
             showConfirmationToast(for: event)
         }
-        .overlay(alignment: .top) {
-            if let message = confirmationToast?.toastMessage {
-                ConfirmationToast(message: message)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+        // The receipt rises from the bottom, clear of the navigation glass and close
+        // to the thumb that just confirmed it.
+        .overlay(alignment: .bottom) {
+            if let event = confirmationToast {
+                ConfirmationReceiptBanner(event: event)
+                    .padding(.horizontal, SekebunVisualLanguage.screenInset)
+                    .padding(.bottom, 96)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                    .accessibilityFocused($receiptIsFocused)
                     .zIndex(2)
             }
         }
         .sheet(item: $presentedRequest) { request in
             switch request {
             case .capture:
-                CaptureReviewFlow()
+                CaptureReviewFlow(activeFarmID: activeFarmID)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            case .capturePrefilled(let prefill):
+                CaptureReviewFlow(activeFarmID: activeFarmID, prefill: prefill)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             case .sampleCapture:
-                CaptureReviewFlow(startWithSample: true)
+                CaptureReviewFlow(activeFarmID: activeFarmID, startWithSample: true)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+            case .addFarm:
+                AddFarmFlow { farmID in
+                    storedActiveFarmID = farmID.uuidString
+                    selectedTab = .kebun
+                }
             case .settings:
                 NavigationStack {
                     SettingsView {
@@ -133,22 +155,67 @@ struct AppShellView: View {
         .onDisappear {
             toastTask?.cancel()
             toastTask = nil
+            receiptIsFocused = false
+        }
+        .onChange(of: activeFarmID) {
+            toastTask?.cancel()
+            toastTask = nil
+            confirmationToast = nil
+            receiptIsFocused = false
         }
     }
 
+    private var activeFarmID: UUID? {
+        FarmRouting.activeFarmID(storedValue: storedActiveFarmID, farms: farms)
+    }
+
+    /// The tab badge counts only what the owner must personally decide.
+    private var decisionCount: Int {
+        FarmRouting.inboxDrafts(activeFarmID: activeFarmID, from: drafts, crops: crops)
+            .filter { InboxPresentationPolicy.presentationGroup(for: $0.status) == .decision }
+            .count
+    }
+
+    @ToolbarContentBuilder
+    private func shellToolbar(scope: AppTab) -> some ToolbarContent {
+        ShellToolbar(
+            scope: scope,
+            farms: farms,
+            activeFarmID: activeFarmID,
+            onSelectFarm: { farmID in
+                storedActiveFarmID = farmID?.uuidString ?? ""
+            },
+            onRequest: { presentedRequest = $0 }
+        )
+    }
+
     private func showConfirmationToast(for event: ConfirmationCascadeEvent) {
-        guard event.toastMessage != nil else { return }
+        guard event.belongs(to: activeFarmID) else { return }
         toastTask?.cancel()
+        receiptIsFocused = false
         toastTask = Task { @MainActor in
-            try? await Task.sleep(for: reduceMotion ? .milliseconds(20) : .milliseconds(720))
-            guard !Task.isCancelled else { return }
+            try? await Task.sleep(
+                for: reduceMotion ? .milliseconds(20) : presentationTiming.receiptRevealDelay
+            )
+            guard !Task.isCancelled, event.belongs(to: activeFarmID) else { return }
             if reduceMotion {
                 confirmationToast = event
             } else {
                 withAnimation(.easeOut(duration: 0.22)) { confirmationToast = event }
             }
-            try? await Task.sleep(for: .seconds(2.2))
+            if event.origin == .capture {
+                await Task.yield()
+                guard !Task.isCancelled, event.belongs(to: activeFarmID) else { return }
+                receiptIsFocused = true
+            }
+            try? await Task.sleep(for: presentationTiming.receiptVisibleDuration)
             guard !Task.isCancelled else { return }
+            guard event.belongs(to: activeFarmID) else {
+                confirmationToast = nil
+                receiptIsFocused = false
+                return
+            }
+            receiptIsFocused = false
             if reduceMotion {
                 confirmationToast = nil
             } else {
@@ -158,23 +225,153 @@ struct AppShellView: View {
     }
 }
 
-private struct ConfirmationToast: View {
-    let message: String
+/// The signature moment.
+///
+/// Everywhere else the app is deliberately still. Here a message from someone else has
+/// just become a record the owner owns, and that deserves a gesture rather than a
+/// notification: the seal presses on, the destination reads underneath it, and the
+/// whole thing is gone in four seconds. The event carries the amount, so the receipt
+/// can show the figure that just entered the ledger.
+private struct ConfirmationReceiptBanner: View {
+    let event: ConfirmationCascadeEvent
 
     var body: some View {
-        Label(message, systemImage: "checkmark.circle.fill")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(2)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isStaticText)
+        HStack(spacing: 12) {
+            SekebunSeal(size: 26)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(headline)
+                    .font(SekebunTypography.rowTitleStrong)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(destination)
+                    .font(SekebunTypography.provenance)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+
+            if let amount = event.amount, amount > 0 {
+                SekebunMoneyText(
+                    amount: amount,
+                    font: SekebunTypography.metricCompact,
+                    markFont: SekebunTypography.provenance,
+                    tint: .primary
+                )
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: 520, minHeight: SekebunVisualLanguage.minimumTapTarget)
+        .sekebunGlass(
+            in: RoundedRectangle(cornerRadius: SekebunVisualLanguage.cardCorner, style: .continuous),
+            interactive: false
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(event.receiptMessage)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityIdentifier("confirmation-receipt")
+    }
+
+    private var headline: String {
+        "\(event.activityType.displayName) recorded"
+    }
+
+    private var destination: String {
+        event.cropID == nil ? "\(event.farmName) · farm-wide" : "\(event.cropName) · \(event.farmName)"
     }
 }
+
+// MARK: - Shell chrome
+
+/// One line of chrome.
+///
+/// The farm name *is* the switcher, so the monogram disappears: a KK badge sitting
+/// directly above the words "Kebun Keluarga" was the same fact twice, and the floating
+/// capsule it lived in cost a quarter of the first screen before any information.
+private struct ShellToolbar: ToolbarContent {
+    let scope: AppTab
+    let farms: [Farm]
+    let activeFarmID: UUID?
+    let onSelectFarm: (UUID?) -> Void
+    let onRequest: (ShellRequest) -> Void
+
+    @ToolbarContentBuilder
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            farmMenu.id("\(scope)-farm")
+        }
+
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                onRequest(.capture)
+            } label: {
+                Label("Capture", systemImage: "plus")
+            }
+            .accessibilityIdentifier("global-capture-button")
+            .id("\(scope)-capture")
+        }
+    }
+
+    private var farmMenu: some View {
+        Menu {
+            Section("Farm") {
+                ForEach(sortedFarms) { farm in
+                    Button {
+                        onSelectFarm(farm.id)
+                    } label: {
+                        Label(
+                            farm.displayName,
+                            systemImage: activeFarmID == farm.id ? "checkmark" : "square.stack.3d.up"
+                        )
+                    }
+                }
+
+                Button {
+                    onSelectFarm(nil)
+                } label: {
+                    Label("No active farm", systemImage: activeFarmID == nil ? "checkmark" : "circle")
+                }
+            }
+
+            Button {
+                onRequest(.addFarm)
+            } label: {
+                Label("Add farm", systemImage: "plus.circle")
+            }
+
+            Button {
+                onRequest(.settings)
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Text(activeFarm?.displayName ?? "Select farm")
+                    .font(SekebunTypography.rowTitleStrong)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .tint(.primary)
+        .accessibilityLabel(activeFarm.map { "Active farm, \($0.displayName)" } ?? "Select farm")
+        .accessibilityIdentifier("active-farm-selector")
+    }
+
+    private var activeFarm: Farm? {
+        FarmRouting.farm(activeFarmID: activeFarmID, from: farms)
+    }
+
+    private var sortedFarms: [Farm] {
+        farms.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+    }
+}
+
+// MARK: - Settings
 
 private struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -186,7 +383,17 @@ private struct SettingsView: View {
     var body: some View {
         List {
             Section("Demo") {
-                LabeledContent("Product", value: "Sekebun")
+                HStack(spacing: 12) {
+                    SekebunBrandIcon(size: 42)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sekebun")
+                            .font(.headline)
+                        Text("Farm evidence into clear decisions")
+                            .font(SekebunTypography.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
                 LabeledContent("Data", value: "Synthetic fixtures")
                 Button {
                     dismiss()
@@ -204,10 +411,10 @@ private struct SettingsView: View {
 
                 HStack {
                     Label(
-                        "AI extraction: \((hasStoredKey || ExtractionService.isAPIKeyConfigured) ? "ready" : "no key")",
-                        systemImage: (hasStoredKey || ExtractionService.isAPIKeyConfigured) ? "checkmark.circle.fill" : "exclamationmark.circle"
+                        "AI extraction: \(isKeyReady ? "ready" : "no key")",
+                        systemImage: isKeyReady ? "checkmark.circle.fill" : "exclamationmark.circle"
                     )
-                    .foregroundStyle((hasStoredKey || ExtractionService.isAPIKeyConfigured) ? .green : .secondary)
+                    .foregroundStyle(isKeyReady ? SekebunVisualLanguage.accent : .secondary)
                     Spacer()
                     Button("Save") { saveKey() }
                         .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -223,13 +430,13 @@ private struct SettingsView: View {
                 }
 
                 Text(saveMessage ?? "Key is stored only on this device.")
-                    .font(.caption)
+                    .font(SekebunTypography.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section("Privacy") {
                 Text("For a production release, route AI requests through a secure server. This local key field is for the demo build.")
-                    .font(.subheadline)
+                    .font(SekebunTypography.body)
                     .foregroundStyle(.secondary)
             }
         }
@@ -245,42 +452,15 @@ private struct SettingsView: View {
         }
     }
 
+    private var isKeyReady: Bool {
+        hasStoredKey || ExtractionService.isAPIKeyConfigured
+    }
+
     private func saveKey() {
         let didSave = OpenAIKeyStore.shared.save(apiKey)
         hasStoredKey = didSave
         saveMessage = didSave ? "Saved securely in Keychain." : "Could not save the key."
         if didSave { apiKey = "" }
-    }
-}
-
-private struct ShellToolbar: ToolbarContent {
-    let scope: AppTab
-
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button {
-                post(.settings)
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-            }
-            .id("\(scope)-settings")
-
-            Button {
-                post(.capture)
-            } label: {
-                Label("Capture update", systemImage: "plus")
-            }
-            .accessibilityIdentifier("global-capture-button")
-            .id("\(scope)-capture")
-        }
-    }
-
-    private func post(_ request: ShellRequest) {
-        NotificationCenter.default.post(
-            name: .sekebunShellRequest,
-            object: nil,
-            userInfo: ["request": request.rawValue]
-        )
     }
 }
 

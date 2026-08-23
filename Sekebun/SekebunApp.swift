@@ -7,8 +7,15 @@ struct SekebunApp: App {
 
     init() {
         do {
-            let schema = Schema(SekebunSchemaV1.models)
-            modelContainer = try ModelContainer(for: schema)
+            let schema = Schema(SekebunSchema.current)
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+                modelContainer = try ModelContainer(
+                    for: schema,
+                    configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+                )
+            } else {
+                modelContainer = try ModelContainer(for: schema)
+            }
         } catch {
             fatalError("Unable to create Sekebun data store: \(error)")
         }
@@ -25,6 +32,7 @@ struct SekebunApp: App {
 private struct LaunchRouterView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(FarmRouting.activeFarmStorageKey) private var storedActiveFarmID = ""
 
     private let arguments = ProcessInfo.processInfo.arguments
 
@@ -38,14 +46,23 @@ private struct LaunchRouterView: View {
                 AppShellView()
             }
         }
+        .environment(\.sekebunPresentationTiming, .forLaunch(arguments: arguments))
         .task {
             guard !arguments.contains("--skip-seed") else { return }
             try? CP1Fixtures.seedIfNeeded(in: modelContext)
-            await SharedInboxImporter.importPending(in: modelContext)
+            await SharedInboxImporter.importPending(
+                in: modelContext,
+                activeFarmID: FarmRouting.storedActiveFarmID(from: storedActiveFarmID)
+            )
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !arguments.contains("--skip-seed") else { return }
-            Task { await SharedInboxImporter.importPending(in: modelContext) }
+            Task {
+                await SharedInboxImporter.importPending(
+                    in: modelContext,
+                    activeFarmID: FarmRouting.storedActiveFarmID(from: storedActiveFarmID)
+                )
+            }
         }
     }
 }

@@ -5,13 +5,40 @@ import SwiftUI
 /// via FarmChatContext. "What needs attention?" is answered locally from the
 /// rules engine with no network call — instant and offline-safe.
 struct ChatView: View {
-    @Query(sort: \Farm.createdAt) private var farms: [Farm]
-    @Query(sort: \Crop.createdAt) private var crops: [Crop]
-    @Query(sort: \Activity.date, order: .reverse) private var activities: [Activity]
+    @Query(sort: \Farm.createdAt) private var allFarms: [Farm]
+    @Query(sort: \Crop.createdAt) private var allCrops: [Crop]
+    @Query(sort: \Activity.date, order: .reverse) private var allActivities: [Activity]
+
+    let activeFarmID: UUID?
+
+    init(activeFarmID: UUID?) {
+        self.activeFarmID = activeFarmID
+        _allFarms = Query(
+            filter: FarmRouting.farmPredicate(activeFarmID: activeFarmID),
+            sort: \Farm.createdAt
+        )
+        _allCrops = Query(
+            filter: FarmRouting.cropPredicate(activeFarmID: activeFarmID),
+            sort: \Crop.createdAt
+        )
+        _allActivities = Query(
+            filter: FarmRouting.activityPredicate(activeFarmID: activeFarmID),
+            sort: \Activity.date,
+            order: .reverse
+        )
+    }
+
+    private var farm: Farm? { FarmRouting.farm(activeFarmID: activeFarmID, from: allFarms) }
+    private var crops: [Crop] { FarmRouting.crops(activeFarmID: activeFarmID, from: allCrops) }
+    private var activities: [Activity] {
+        FarmRouting.activities(activeFarmID: activeFarmID, from: allActivities, crops: allCrops)
+    }
 
     @State private var messages: [ChatMessage] = []
     @State private var inputText = ""
     @State private var isThinking = false
+    @State private var answerTask: Task<Void, Never>?
+    @State private var answerRequestID: UUID?
     @FocusState private var inputFocused: Bool
 
     private static let suggestions = [
@@ -24,8 +51,6 @@ struct ChatView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
@@ -57,43 +82,61 @@ struct ChatView: View {
                 }
             }
 
-            suggestionChips
+            if !messages.isEmpty {
+                suggestionChips
+            }
             inputBar
         }
-        .background(Color(uiColor: .systemBackground))
-        .navigationTitle("")
+        .background(SekebunVisualLanguage.canvas)
+        .navigationTitle("Chat")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.impact(weight: .light), trigger: messages.count)
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Chat")
-                .font(.title.weight(.bold))
-            Text("Answers come from your confirmed farm records")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        .onChange(of: activeFarmID) {
+            resetConversationForFarmChange()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "bubble.left.and.bubble.right.fill")
-                .font(.title2)
-                .foregroundStyle(.secondary)
-            Text("Ask about your farm")
-                .font(.subheadline.weight(.semibold))
-            Text("Try a question below — Sekebun reads your last two months of records to answer.")
-                .font(.footnote)
+        VStack(spacing: 14) {
+            VStack(spacing: 8) {
+                SekebunBrandIcon(size: 40)
+                Text(farm == nil ? "Select a farm" : "Ask about your farm")
+                    .font(SekebunTypography.rowTitle)
+                Text(
+                    farm == nil
+                        ? "Choose a farm from the menu above."
+                        : "Answers use your confirmed records \u{00B7} last 2 months"
+                )
+                .font(SekebunTypography.provenance)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+
+            if farm != nil {
+                VStack(spacing: 8) {
+                    ForEach(Self.suggestions, id: \.self) { suggestion in
+                        Button { send(suggestion) } label: {
+                            HStack {
+                                Text(suggestion)
+                                    .font(SekebunTypography.body)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(SekebunTypography.provenance.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .sekebunCard()
+                        }
+                        .buttonStyle(SekebunPressStyle())
+                        .disabled(isThinking)
+                    }
+                }
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 64)
+        .padding(.top, 36)
     }
 
     private var suggestionChips: some View {
@@ -104,13 +147,14 @@ struct ChatView: View {
                         send(suggestion)
                     } label: {
                         Text(suggestion)
-                            .font(.footnote.weight(.medium))
+                            .font(SekebunTypography.chip)
+                            .foregroundStyle(.primary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
-                            .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+                            .background(SekebunVisualLanguage.surface, in: Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isThinking)
+                    .buttonStyle(SekebunPressStyle())
+                    .disabled(isThinking || farm == nil)
                 }
             }
             .padding(.horizontal, 16)
@@ -118,47 +162,68 @@ struct ChatView: View {
         .padding(.vertical, 6)
     }
 
+    /// The field sits directly on the canvas above a hairline. Wrapping a rounded
+    /// field inside a second rounded material was a capsule inside a capsule.
     private var inputBar: some View {
         HStack(spacing: 10) {
             TextField("Ask about your farm…", text: $inputText, axis: .vertical)
                 .lineLimit(1...4)
-                .font(.subheadline)
+                .font(SekebunTypography.body)
                 .focused($inputFocused)
                 .submitLabel(.send)
                 .onSubmit { send(inputText) }
+                .disabled(farm == nil)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(
+                    SekebunVisualLanguage.surface,
+                    in: RoundedRectangle(cornerRadius: SekebunVisualLanguage.elementCorner, style: .continuous)
+                )
 
             Button {
                 send(inputText)
             } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(canSend ? Color.green : Color.secondary)
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(canSend ? Color.white : Color.secondary)
+                    .frame(width: 30, height: 30)
+                    .background(
+                        canSend ? SekebunVisualLanguage.accent : SekebunVisualLanguage.surface,
+                        in: Circle()
+                    )
             }
             .disabled(!canSend)
             .accessibilityLabel("Send")
+            .accessibilityIdentifier("chat-send-button")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.horizontal, SekebunVisualLanguage.screenInset)
+        .padding(.top, 8)
         .padding(.bottom, 10)
+        .background(alignment: .top) { SekebunRule() }
     }
 
     private var canSend: Bool {
-        !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isThinking
+        farm != nil &&
+            !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !isThinking
     }
 
     // MARK: - Sending
 
     private func send(_ raw: String) {
         let question = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isThinking else { return }
+        guard let farm, !question.isEmpty, !isThinking else { return }
         messages.append(ChatMessage(role: .user, text: question))
         inputText = ""
 
         if isAttentionQuestion(question) {
-            messages.append(ChatMessage(role: .assistant, text: localAttentionAnswer(), origin: .localRules))
+            messages.append(ChatMessage(
+                role: .assistant,
+                text: localAttentionAnswer(),
+                origin: .localRules,
+                sourceSummary: "From your farm records · \(attentionContextActivities.count) records · on device",
+                supportingRecords: supportingRecordLabels(from: attentionContextActivities)
+            ))
             return
         }
 
@@ -172,18 +237,34 @@ struct ChatView: View {
         }
 
         let farmContext = FarmChatContext.build(
-            farm: farms.first,
+            farm: farm,
             crops: crops,
             activities: activities,
             asOf: asOf
         )
+        let requestFarmID = farm.id
+        let requestID = UUID()
+        answerRequestID = requestID
         isThinking = true
-        Task {
-            defer { isThinking = false }
+        answerTask = Task { @MainActor in
+            defer {
+                if answerRequestID == requestID {
+                    answerTask = nil
+                    answerRequestID = nil
+                    isThinking = false
+                }
+            }
             do {
                 let answer = try await FarmChatAPI.answer(question: question, farmContext: farmContext, apiKey: apiKey)
-                messages.append(ChatMessage(role: .assistant, text: answer))
+                guard requestIsCurrent(requestID: requestID, farmID: requestFarmID) else { return }
+                messages.append(ChatMessage(
+                    role: .assistant,
+                    text: answer,
+                    sourceSummary: "From your farm records · \(chatContextActivities.count) records · AI",
+                    supportingRecords: supportingRecordLabels(from: chatContextActivities)
+                ))
             } catch {
+                guard requestIsCurrent(requestID: requestID, farmID: requestFarmID) else { return }
                 messages.append(ChatMessage(
                     role: .assistant,
                     text: "Couldn't reach the model — check the connection and try again.",
@@ -191,6 +272,20 @@ struct ChatView: View {
                 ))
             }
         }
+    }
+
+    private func requestIsCurrent(requestID: UUID, farmID: UUID) -> Bool {
+        !Task.isCancelled && answerRequestID == requestID && activeFarmID == farmID
+    }
+
+    private func resetConversationForFarmChange() {
+        answerTask?.cancel()
+        answerTask = nil
+        answerRequestID = nil
+        messages.removeAll()
+        inputText = ""
+        isThinking = false
+        inputFocused = false
     }
 
     private func isAttentionQuestion(_ question: String) -> Bool {
@@ -209,6 +304,27 @@ struct ChatView: View {
         return "\(items.count) thing\(items.count == 1 ? "" : "s") need\(items.count == 1 ? "s" : "") attention:\n"
             + bullets.joined(separator: "\n")
     }
+
+    private var attentionContextActivities: [Activity] {
+        activities.filter { $0.date <= asOf }
+    }
+
+    private var chatContextActivities: [Activity] {
+        let cutoff = FarmAnalytics.localCalendar.date(byAdding: .day, value: -60, to: asOf) ?? asOf
+        return Array(
+            activities
+                .filter { $0.date >= cutoff && $0.date <= asOf }
+                .sorted { $0.date > $1.date }
+                .prefix(80)
+        )
+    }
+
+    private func supportingRecordLabels(from records: [Activity], limit: Int = 3) -> [String] {
+        records.prefix(limit).map { activity in
+            let crop = crops.first(where: { $0.id == activity.cropID })?.name ?? "Farm"
+            return "\(SekebunFormatters.shortDate.string(from: activity.date)) · \(crop) · \(activity.activityType.displayName)"
+        }
+    }
 }
 
 // MARK: - Messages
@@ -221,42 +337,100 @@ struct ChatMessage: Identifiable, Equatable {
     let role: Role
     let text: String
     var origin: Origin = .model
+    var sourceSummary: String? = nil
+    var supportingRecords: [String] = []
 }
 
+/// The owner's question reads as a message; the answer reads as an annotation on
+/// the ledger. Dropping the assistant bubble buys back the width that dense,
+/// number-heavy answers need, and keeps the reply visually part of the record trail.
 private struct ChatBubble: View {
     let message: ChatMessage
+    @State private var showsRecords = false
 
     var body: some View {
-        VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 3) {
-            Text(message.text)
-                .font(.subheadline)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 9)
-                .background(bubbleBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .frame(maxWidth: 300, alignment: message.role == .user ? .trailing : .leading)
-                .textSelection(.enabled)
-
-            if message.role == .assistant {
-                Text(caption)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+        Group {
+            if message.role == .user {
+                Text(message.text)
+                    .font(SekebunTypography.body)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 9)
+                    .background(
+                        SekebunVisualLanguage.accentWash,
+                        in: RoundedRectangle(cornerRadius: SekebunVisualLanguage.cardCorner, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: SekebunVisualLanguage.cardCorner, style: .continuous)
+                            .strokeBorder(SekebunVisualLanguage.accent.opacity(0.25), lineWidth: 0.5)
+                    }
+                    .frame(maxWidth: 300, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .textSelection(.enabled)
+            } else {
+                assistantMessage
             }
         }
-        .frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
         .accessibilityElement(children: .combine)
     }
 
-    private var bubbleBackground: Color {
-        message.role == .user
-            ? Color.green.opacity(0.22)
-            : Color(uiColor: .secondarySystemBackground)
+    private var assistantMessage: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(message.text)
+                .font(SekebunTypography.body)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .sekebunGlassCard()
+
+            if message.origin != .failure {
+                Button {
+                    guard !message.supportingRecords.isEmpty else { return }
+                    withAnimation(.easeOut(duration: 0.18)) { showsRecords.toggle() }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(SekebunVisualLanguage.accent)
+                        Text(provenance)
+                            .font(SekebunTypography.provenance)
+                            .foregroundStyle(.secondary)
+                        if !message.supportingRecords.isEmpty {
+                            Image(systemName: showsRecords ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .padding(.leading, 2)
+                }
+                .buttonStyle(.plain)
+                .disabled(message.supportingRecords.isEmpty)
+                .accessibilityIdentifier("chat-provenance")
+
+                if showsRecords {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(message.supportingRecords, id: \.self) { record in
+                            Text(record)
+                                .font(SekebunTypography.provenance.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.leading, 2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var caption: String {
-        switch message.origin {
-        case .model: "AI · from your farm records"
-        case .localRules: "From your farm records"
-        case .failure: "Not answered"
+    /// One provenance line replaces the caption plus the separate context expander.
+    private var provenance: String {
+        if let summary = message.sourceSummary { return summary }
+        return switch message.origin {
+        case .model: "From your farm records"
+        case .localRules: "From your farm records \u{00B7} on device"
+        case .failure: "Couldn\u{2019}t answer"
         }
     }
 }
@@ -273,9 +447,12 @@ private struct ThinkingBubble: View {
                     .opacity(phase == index ? 1 : 0.35)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
+        .background(
+            SekebunVisualLanguage.surface,
+            in: RoundedRectangle(cornerRadius: SekebunVisualLanguage.cardCorner, style: .continuous)
+        )
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(280))

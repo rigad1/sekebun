@@ -42,18 +42,18 @@ enum CP0PreviewFixtures {
             isPrimary: true
         ),
         .init(
-            id: "coffee-pick",
-            title: "Confirm next coffee picking day",
-            reason: "Harvest window is active; last pick was 6 days ago.",
-            owner: "Farm Administrator",
+            id: "palm-harvest",
+            title: "Confirm next oil palm harvest",
+            reason: "The regular harvest cycle is approaching.",
+            owner: "Field Coordinator",
             due: "Due tomorrow",
             evidence: "Weight note · 6 days ago",
             isPrimary: false
         ),
         .init(
-            id: "coffee-payment",
-            title: "Follow up coffee payment",
-            reason: "Rp 15.33M sale is recorded but not marked paid.",
+            id: "palm-payment",
+            title: "Follow up oil palm payment",
+            reason: "Rp 4.35M sale is recorded but not marked paid.",
             owner: "Farm Owner",
             due: "Open",
             evidence: "WhatsApp · 4 days ago",
@@ -63,22 +63,6 @@ enum CP0PreviewFixtures {
 
     static let cropOperations: [PreviewCropOperation] = [
         .init(
-            id: "durian",
-            name: "Durian",
-            block: "A & B",
-            state: "Flowering",
-            nextAction: "Spray check today",
-            freshness: "3d"
-        ),
-        .init(
-            id: "kopi",
-            name: "Coffee",
-            block: "C",
-            state: "Harvest",
-            nextAction: "Plan picking",
-            freshness: "4d"
-        ),
-        .init(
             id: "sawit",
             name: "Oil palm",
             block: "D & E",
@@ -87,12 +71,12 @@ enum CP0PreviewFixtures {
             freshness: "1d"
         ),
         .init(
-            id: "padi",
-            name: "Rice",
-            block: "F",
-            state: "Growing",
-            nextAction: "Inspect water level",
-            freshness: "8d"
+            id: "durian",
+            name: "Durian",
+            block: "A & B",
+            state: "Flowering",
+            nextAction: "Spray check today",
+            freshness: "3d"
         )
     ]
 

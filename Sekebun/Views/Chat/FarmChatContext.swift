@@ -14,6 +14,12 @@ enum FarmChatContext {
         maxActivityLines: Int = 80
     ) -> String {
         var lines: [String] = []
+        let supportedCrops = crops.filter { $0.type.isSupportedInBeta }
+        let supportedCropIDs = Set(supportedCrops.map(\.id))
+        let supportedActivities = activities.filter { activity in
+            guard let cropID = activity.cropID else { return true }
+            return supportedCropIDs.contains(cropID)
+        }
 
         if let farm {
             lines.append("FARM: \(farm.name) · \(farm.location)")
@@ -21,7 +27,7 @@ enum FarmChatContext {
         lines.append("TODAY: \(SekebunFormatters.fullDate.string(from: asOf))")
 
         lines.append("CROPS:")
-        for crop in crops.sorted(by: { $0.type.presentationOrder < $1.type.presentationOrder }) {
+        for crop in supportedCrops.sorted(by: { $0.type.presentationOrder < $1.type.presentationOrder }) {
             var parts = [
                 "\(crop.type.displayName) · \(crop.displayBlockLabel) · stage \(crop.currentStage.displayName)"
             ]
@@ -29,11 +35,15 @@ enum FarmChatContext {
             if let trees = crop.treeCount { parts.append("\(trees) trees") }
             lines.append("- " + parts.joined(separator: " · "))
         }
-        if crops.contains(where: { $0.type == .durian && $0.currentStage == .growing }) {
+        if supportedCrops.contains(where: { $0.type == .durian && $0.currentStage == .growing }) {
             lines.append("NOTE: Durian is 2 years old and pre-fruiting. It has no harvest revenue yet; recorded costs are expected orchard investment.")
         }
 
-        let attention = RulesEngine.needsAttention(activities: activities, crops: crops, asOf: asOf)
+        let attention = RulesEngine.needsAttention(
+            activities: supportedActivities,
+            crops: supportedCrops,
+            asOf: asOf
+        )
         if !attention.isEmpty {
             lines.append("NEEDS ATTENTION NOW:")
             for item in attention {
@@ -41,7 +51,11 @@ enum FarmChatContext {
             }
         }
 
-        let cashflow = FarmAnalytics.monthlyCashflow(activities: activities, through: asOf, monthCount: 2)
+        let cashflow = FarmAnalytics.monthlyCashflow(
+            activities: supportedActivities,
+            through: asOf,
+            monthCount: 2
+        )
         if !cashflow.isEmpty {
             lines.append("CASHFLOW:")
             for point in cashflow {
@@ -55,7 +69,7 @@ enum FarmChatContext {
         }
 
         let cutoff = FarmAnalytics.localCalendar.date(byAdding: .day, value: -historyDays, to: asOf) ?? asOf
-        let recent = activities
+        let recent = supportedActivities
             .filter { $0.date >= cutoff && $0.date <= asOf }
             .sorted { $0.date > $1.date }
             .prefix(maxActivityLines)

@@ -2,17 +2,18 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// The owner opens this to orient, notice risk, and decide the next useful action.
+/// The owner opens this to answer one question: what needs me right now?
+///
+/// Order is deliberate — who this farm is, what needs a decision, how the money is
+/// moving, where each crop sits in its year, and finally the record trail. One
+/// component owns the attention list so the screen never argues with itself.
 struct TodayView: View {
-    @Query(sort: \Farm.createdAt) private var farms: [Farm]
-    @Query(sort: \Crop.createdAt) private var crops: [Crop]
-    @Query(sort: \Activity.date, order: .reverse) private var activities: [Activity]
+    @Query(sort: \Farm.createdAt) private var allFarms: [Farm]
+    @Query(sort: \Crop.createdAt) private var allCrops: [Crop]
+    @Query(sort: \Activity.date, order: .reverse) private var allActivities: [Activity]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedMonth: Date?
-    @State private var expandedReceivables = false
-    @State private var showsAllAttention = false
+    @State private var expandedAttention = false
     @State private var pulsingCropID: UUID?
     @State private var cascadeAmountToReveal: Int?
     @State private var cascadeCropID: UUID?
@@ -20,48 +21,93 @@ struct TodayView: View {
     @State private var cascadeMonth: Date?
     @State private var cascadeTask: Task<Void, Never>?
 
-    private var farm: Farm? { farms.first }
-    private var recentActivities: [Activity] { Array(activities.prefix(4)) }
-    private var allAttentionItems: [AttentionItem] {
-        RulesEngine.needsAttention(activities: activities, crops: crops, asOf: DemoClock.asOf)
+    let activeFarmID: UUID?
+    let onSelectTab: (AppTab) -> Void
+    let onCapture: (CapturePrefill?) -> Void
+
+    init(
+        activeFarmID: UUID?,
+        onSelectTab: @escaping (AppTab) -> Void = { _ in },
+        onCapture: @escaping (CapturePrefill?) -> Void = { _ in }
+    ) {
+        self.activeFarmID = activeFarmID
+        self.onSelectTab = onSelectTab
+        self.onCapture = onCapture
+        _allFarms = Query(
+            filter: FarmRouting.farmPredicate(activeFarmID: activeFarmID),
+            sort: \Farm.createdAt
+        )
+        _allCrops = Query(
+            filter: FarmRouting.cropPredicate(activeFarmID: activeFarmID),
+            sort: \Crop.createdAt
+        )
+        _allActivities = Query(
+            filter: FarmRouting.activityPredicate(activeFarmID: activeFarmID),
+            sort: \Activity.date,
+            order: .reverse
+        )
     }
-    private var attentionActions: [TodayAttentionAction] { makeAttentionActions(from: allAttentionItems) }
-    private var visibleAttentionActions: [TodayAttentionAction] { Array(attentionActions.prefix(3)) }
+
+    private var farm: Farm? { FarmRouting.farm(activeFarmID: activeFarmID, from: allFarms) }
+    private var crops: [Crop] { FarmRouting.crops(activeFarmID: activeFarmID, from: allCrops) }
+    private var activities: [Activity] {
+        FarmRouting.activities(activeFarmID: activeFarmID, from: allActivities, crops: allCrops)
+    }
+    private var recentActivities: [Activity] { Array(activities.prefix(3)) }
+    private var attentionActions: [AttentionAction] {
+        AttentionPresentation.actions(
+            items: RulesEngine.needsAttention(activities: activities, crops: crops, asOf: DemoClock.asOf),
+            activities: activities,
+            asOf: DemoClock.asOf
+        )
+    }
     private var cashflow: [MonthlyCashflowPoint] {
         FarmAnalytics.monthlyCashflow(activities: activities, through: DemoClock.asOf)
-    }
-    private var orderedCrops: [Crop] {
-        crops.sorted { cropOrder($0.type) < cropOrder($1.type) }
     }
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 20) {
+            LazyVStack(alignment: .leading, spacing: SekebunVisualLanguage.sectionGap) {
                 if let farm {
-                    hero(farm)
-                    attentionSection
+                    identityHeader(farm)
+                        .sekebunEntrance(0)
+                    DecisionStack(
+                        actions: attentionActions,
+                        isExpanded: $expandedAttention,
+                        freshness: latestFreshness,
+                        onOpen: openDestination,
+                        onRecordPayment: recordPayment
+                    )
+                    .sekebunEntrance(1)
+                    .sekebunScrollDepth()
+                    pulseStrip
+                        .sekebunEntrance(2)
+                        .sekebunScrollDepth()
                     seasonSection
+                        .sekebunEntrance(3)
+                        .sekebunScrollDepth()
                     cashflowSection
-                    recentSection
+                        .sekebunEntrance(4)
+                        .sekebunScrollDepth()
+                    ledgerSection
+                        .sekebunEntrance(5)
+                        .sekebunScrollDepth()
                 } else {
                     ContentUnavailableView(
-                        "Farm data is waiting",
+                        "Select a farm",
                         systemImage: "square.stack.3d.up.slash",
-                        description: Text("Add the first field update and Sekebun will shape today around it.")
+                        description: Text("Choose a farm from the menu above to see its confirmed records and decisions.")
                     )
                     .frame(maxWidth: .infinity, minHeight: 520)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, SekebunVisualLanguage.screenInset)
+            .padding(.top, 2)
             .padding(.bottom, 32)
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(SekebunVisualLanguage.canvas)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showsAllAttention) {
-            AttentionListSheet(actions: attentionActions, crops: crops)
-        }
-        .sensoryFeedback(.selection, trigger: expandedReceivables)
         .onReceive(NotificationCenter.default.publisher(for: .sekebunActivityConfirmed)) { notification in
             guard let event = ConfirmationCascadeCenter.event(from: notification) else { return }
             playConfirmationCascade(event)
@@ -70,205 +116,186 @@ struct TodayView: View {
             cascadeTask?.cancel()
             cascadeTask = nil
         }
+        .onChange(of: activeFarmID) { cancelConfirmationCascade() }
+        .sensoryFeedback(SekebunHaptic.detent, trigger: selectedPoint?.month)
+        .sensoryFeedback(SekebunHaptic.disclosure, trigger: expandedAttention)
     }
 
-    private func hero(_ farm: Farm) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(greeting)
-                .font(.subheadline.weight(.semibold))
+    // MARK: - Identity
+
+    /// The farm name is in the navigation bar, so this is only what the name cannot
+    /// say: the date, and how much is waiting. Three stacked lines of identity above
+    /// the first card was a quarter of the screen spent on nothing actionable.
+    private func identityHeader(_ farm: Farm) -> some View {
+        HStack(spacing: 5) {
+            Text(TodayFormatters.meta.string(from: DemoClock.asOf).uppercased())
+                .font(SekebunTypography.sectionLabel)
+                .tracking(0.7)
                 .foregroundStyle(.secondary)
-            Text("Today")
-                .font(.title.weight(.bold))
-                .foregroundStyle(.primary)
-            Text(TodayFormatters.heroDate.string(from: DemoClock.asOf))
-            Text(farmLine(farm))
-        }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
-        .background(alignment: .topTrailing) {
-            if !reduceTransparency {
-                RadialGradient(
-                    colors: [
-                        Color.green.opacity(colorScheme == .dark ? 0.07 : 0.05),
-                        Color.green.opacity(0)
-                    ],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: 116
-                )
-                .frame(width: 250, height: 130)
-                .offset(x: 42, y: -18)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            if farm.isDemo {
+                Text("· DEMO")
+                    .font(SekebunTypography.sectionLabel)
+                    .tracking(0.7)
+                    .foregroundStyle(.tertiary)
             }
+            Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(farm.displayName). \(TodayFormatters.meta.string(from: DemoClock.asOf)).")
     }
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 0..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        default: return "Good evening"
-        }
+    private var latestFreshness: String {
+        SekebunFormatters.freshness(from: activities.map(\.date).max(), relativeTo: DemoClock.asOf)
     }
 
-    private func farmLine(_ farm: Farm) -> String {
-        let locality = farm.location.split(separator: ",").first.map(String.init) ?? farm.location
-        let duplicateSuffix = " — \(locality)"
-        let name = farm.name.hasSuffix(duplicateSuffix)
-            ? String(farm.name.dropLast(duplicateSuffix.count))
-            : farm.name
-        return "\(name) · \(farm.location)"
-    }
+    // MARK: - Pulse
 
-    private var attentionSection: some View {
-        DashboardModule(title: "Needs attention", trailing: attentionActions.isEmpty ? nil : "\(attentionActions.count)") {
-            VStack(spacing: 0) {
-                if visibleAttentionActions.isEmpty {
-                    Label("Everything is up to date", systemImage: "checkmark.circle.fill")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                        .padding(.horizontal, 12)
-                } else {
-                    ForEach(Array(visibleAttentionActions.enumerated()), id: \.element.id) { index, action in
-                        attentionRow(action)
-                        if index < visibleAttentionActions.count - 1 || (action.isGrouped && expandedReceivables) {
-                            Divider().padding(.leading, 48)
-                        }
-                    }
-                }
-            }
-            .background(
-                Color(uiColor: .secondarySystemBackground),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+    /// Three numbers that describe the whole farm: what it earned, what it is owed,
+    /// and how current the evidence behind both is.
+    private var pulseStrip: some View {
+        let outstanding = RulesEngine.outstandingReceivableActivities(
+            activities: activities,
+            crops: crops,
+            asOf: DemoClock.asOf
+        ).reduce(0) { $0 + FarmAnalytics.revenueValue(for: $1) }
+
+        return HStack(spacing: 0) {
+            SekebunStatTile(
+                label: "Net · 30d",
+                money: rollingNet,
+                valueTint: rollingNet < 0 ? SekebunVisualLanguage.signal : .primary,
+                showsPositiveSign: true,
+                isCompact: true
             )
-
-            if attentionActions.count > visibleAttentionActions.count {
-                Button("View all") { showsAllAttention = true }
-                    .font(.footnote.weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-            }
+            divider
+            SekebunStatTile(
+                label: "Unpaid",
+                money: outstanding,
+                valueTint: outstanding > 0 ? SekebunVisualLanguage.signal : .primary,
+                isCompact: true
+            )
+            divider
+            SekebunStatTile(
+                label: "Evidence",
+                value: latestFreshness,
+                isCompact: true
+            )
         }
+        .padding(.vertical, 9)
+        .padding(.horizontal, 11)
+        .sekebunGlassCard()
     }
 
-    @ViewBuilder
-    private func attentionRow(_ action: TodayAttentionAction) -> some View {
-        switch action.kind {
-        case .groupedReceivables(let items):
-            Button {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-                    expandedReceivables.toggle()
-                }
-            } label: {
-                AttentionActionLabel(
-                    action: action,
-                    disclosureExpanded: expandedReceivables
-                )
-            }
-            .buttonStyle(.plain)
-
-            if expandedReceivables {
-                ForEach(items) { item in
-                    if let crop = crops.first(where: { $0.id == item.cropID }) {
-                        NavigationLink {
-                            CropDetailView(crop: crop)
-                        } label: {
-                            ReceivableDetailLabel(
-                                item: item,
-                                amount: unpaidActivity(for: item)?.totalValue,
-                                sender: unpaidActivity(for: item)?.evidence?.sender
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-        case .single(let item):
-            if let crop = crops.first(where: { $0.id == item.cropID }) {
-                NavigationLink {
-                    CropDetailView(crop: crop)
-                } label: {
-                    AttentionActionLabel(action: action)
-                }
-                .buttonStyle(.plain)
-            } else {
-                AttentionActionLabel(action: action)
-            }
-        }
+    private var divider: some View {
+        Rectangle()
+            .fill(SekebunVisualLanguage.rule)
+            .frame(width: 0.5, height: 34)
+            .accessibilityHidden(true)
     }
+
+    private func signedMoney(_ amount: Int) -> String {
+        amount > 0 ? "+" + SekebunFormatters.money(amount) : SekebunFormatters.money(amount)
+    }
+
+    /// A rolling window rather than the calendar month: opening the app on the first
+    /// of a month should not report that the farm earned nothing.
+    private var rollingNet: Int {
+        let calendar = FarmAnalytics.localCalendar
+        let start = calendar.date(byAdding: .day, value: -30, to: DemoClock.asOf) ?? DemoClock.asOf
+        let window = activities.filter { $0.date >= start && $0.date <= DemoClock.asOf }
+        let revenue = window.reduce(0) { $0 + FarmAnalytics.revenueValue(for: $1) }
+        let costs = window.reduce(0) { $0 + FarmAnalytics.costValue(for: $1) }
+        return revenue - costs
+    }
+
+    // MARK: - Seasons
 
     private var seasonSection: some View {
-        DashboardModule(title: "Seasons", trailing: "Jan–Dec") {
-            TodaySeasonStack(crops: orderedCrops, pulsingCropID: pulsingCropID)
-                .padding(12)
-                .background(
-                    Color(uiColor: .secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                )
+        VStack(alignment: .leading, spacing: 10) {
+            SekebunSectionLabel("Seasons")
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(crops) { crop in
+                    CropSeasonRow(crop: crop, isPulsing: pulsingCropID == crop.id)
+                }
+            }
+            .padding(12)
+            .sekebunCard()
         }
     }
 
+    // MARK: - Cashflow
+
     private var cashflowSection: some View {
-        let focus = selectedPoint ?? cashflow.last
-        let displayedFocus = adjustedCashflowPoint(focus)
-        return DashboardModule(title: "Cashflow", trailing: focus.map { TodayFormatters.month.string(from: $0.month) } ?? "12 months") {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 0) {
-                    CashMetric(label: "Revenue", value: displayedFocus?.revenue ?? 0)
-                    Divider().frame(height: 38)
-                    CashMetric(label: "Costs", value: displayedFocus?.costs ?? 0)
-                    Divider().frame(height: 38)
-                    CashMetric(label: "Net", value: displayedFocus?.net ?? 0)
+        let focus = adjustedCashflowPoint(selectedPoint ?? latestActivePoint)
+        return VStack(alignment: .leading, spacing: 10) {
+            SekebunSectionLabel("Cashflow") {
+                Text(focus.map { TodayFormatters.shortMonth.string(from: $0.month) } ?? "12 months")
+                    .font(SekebunTypography.provenance.monospacedDigit())
+                    .foregroundStyle(SekebunVisualLanguage.accent)
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 0) {
+                    SekebunStatTile(label: "Revenue", money: focus?.revenue ?? 0, isCompact: true)
+                    divider
+                    SekebunStatTile(label: "Costs", money: focus?.costs ?? 0, isCompact: true)
+                    divider
+                    SekebunStatTile(
+                        label: "Net",
+                        money: focus?.net ?? 0,
+                        valueTint: (focus?.net ?? 0) < 0 ? SekebunVisualLanguage.signal : .primary,
+                        showsPositiveSign: true,
+                        isCompact: true
+                    )
                 }
 
                 Chart(cashflow) { point in
                     BarMark(x: .value("Month", point.month, unit: .month), y: .value("Revenue", point.revenue))
-                        .foregroundStyle(Color.green.opacity(0.82))
+                        .foregroundStyle(SekebunVisualLanguage.accent.opacity(0.9))
                     BarMark(x: .value("Month", point.month, unit: .month), y: .value("Costs", -point.costs))
-                        .foregroundStyle(Color.secondary.opacity(0.48))
+                        .foregroundStyle(.primary.opacity(0.32))
                     LineMark(x: .value("Month", point.month, unit: .month), y: .value("Net", point.net))
                         .foregroundStyle(.primary)
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                        .symbol(Circle())
+                        .lineStyle(StrokeStyle(lineWidth: 1.6))
                 }
                 .chartLegend(.hidden)
                 .chartXAxis {
-                    AxisMarks(values: .stride(by: .month, count: 2)) { _ in
+                    AxisMarks(values: .stride(by: .month, count: 3)) { _ in
                         AxisValueLabel(format: .dateTime.month(.narrow))
+                            .font(SekebunTypography.provenance)
                     }
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading) { value in
-                        AxisGridLine().foregroundStyle(.primary.opacity(0.08))
+                        AxisGridLine().foregroundStyle(.primary.opacity(0.06))
                         AxisValueLabel {
                             if let amount = value.as(Int.self) {
-                                Text(SekebunFormatters.compactRupiah(amount))
-                                    .font(.caption2.monospacedDigit())
+                                Text(SekebunFormatters.money(amount))
+                                    .font(SekebunTypography.provenance)
                             }
                         }
                     }
                 }
                 .chartXSelection(value: $selectedMonth)
-                .frame(height: 150)
+                .frame(height: 120)
                 .accessibilityLabel("Twelve-month farm cashflow")
                 .accessibilityValue(cashflowSummary)
 
-                Text(cashflowInsight)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                NavigationLink {
+                    MonthlyReviewView(activeFarmID: activeFarmID)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Monthly review")
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(SekebunTypography.provenance.weight(.semibold))
+                    .foregroundStyle(SekebunVisualLanguage.accent)
+                    .frame(minHeight: SekebunVisualLanguage.minimumTapTarget, alignment: .leading)
+                }
+                .accessibilityHint("Shows this farm's confirmed monthly records")
             }
             .padding(12)
-            .background(
-                Color(uiColor: .secondarySystemBackground),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
+            .sekebunCard()
         }
     }
 
@@ -279,139 +306,111 @@ struct TodayView: View {
         }
     }
 
+    /// Leading with the calendar's latest month reports three zeroes for anyone who
+    /// opens the app before the month's first record. The most recent month that
+    /// actually has money in it is the honest summary, and the label names it.
+    private var latestActivePoint: MonthlyCashflowPoint? {
+        cashflow.last { $0.revenue != 0 || $0.costs != 0 } ?? cashflow.last
+    }
+
     private var cashflowSummary: String {
         let revenue = cashflow.map(\.revenue).reduce(0, +)
         let costs = cashflow.map(\.costs).reduce(0, +)
-        return "Twelve-month revenue \(SekebunFormatters.rupiah(revenue)); costs \(SekebunFormatters.rupiah(costs)); net \(SekebunFormatters.rupiah(revenue - costs))."
+        return "Twelve-month revenue \(SekebunFormatters.moneyExact(revenue)); "
+            + "costs \(SekebunFormatters.moneyExact(costs)); "
+            + "net \(SekebunFormatters.moneyExact(revenue - costs))."
     }
 
-    private var cashflowInsight: String {
-        guard let latest = cashflow.last else { return "Confirmed sales and costs will appear here." }
-        let monthActivities = activities.filter {
-            FarmAnalytics.localCalendar.isDate($0.date, equalTo: latest.month, toGranularity: .month)
-        }
-        let leadingCrop = orderedCrops.max { lhs, rhs in
-            revenue(for: lhs, in: monthActivities) < revenue(for: rhs, in: monthActivities)
-        }
-        let net = "\(latest.net >= 0 ? "+" : "")\(SekebunFormatters.compactRupiah(latest.net))"
-        guard let leadingCrop, revenue(for: leadingCrop, in: monthActivities) > 0 else {
-            return "Net \(net) this month from confirmed farm records."
-        }
-        return "Net \(net) this month, driven by \(leadingCrop.type.displayName.lowercased()) sales."
-    }
+    // MARK: - Ledger
 
-    private func revenue(for crop: Crop, in source: [Activity]) -> Int {
-        source.filter { $0.cropID == crop.id }.reduce(0) { $0 + FarmAnalytics.revenueValue(for: $1) }
-    }
+    private var ledgerSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SekebunSectionLabel("Ledger") {
+                Button {
+                    onSelectTab(.inbox)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("Open inbox")
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(SekebunTypography.provenance.weight(.semibold))
+                    .foregroundStyle(SekebunVisualLanguage.accent)
+                }
+                .buttonStyle(.plain)
+            }
 
-    private var recentSection: some View {
-        DashboardModule(title: "Recent evidence", trailing: nil) {
             VStack(spacing: 0) {
                 ForEach(Array(recentActivities.enumerated()), id: \.element.id) { index, activity in
-                    if let cropID = activity.cropID, let crop = crops.first(where: { $0.id == cropID }) {
-                        NavigationLink {
-                            CropDetailView(crop: crop)
-                        } label: {
-                            RecentActivityRow(activity: activity)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        RecentActivityRow(activity: activity)
-                    }
-                    if index < recentActivities.count - 1 { Divider().padding(.leading, 48) }
+                    if index > 0 { SekebunRule(leadingInset: 32) }
+                    recordRow(activity)
+                }
+                if recentActivities.isEmpty {
+                    Text("Confirmed records will appear here.")
+                        .font(SekebunTypography.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 }
             }
-            .background(
-                Color(uiColor: .secondarySystemBackground),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
+            .padding(.horizontal, 12)
+            .sekebunCard()
         }
     }
 
-    private func makeAttentionActions(from items: [AttentionItem]) -> [TodayAttentionAction] {
-        let receivables = items.filter { $0.reason == .receivable }
-        var output: [TodayAttentionAction] = []
+    @ViewBuilder
+    private func recordRow(_ activity: Activity) -> some View {
+        let row = SekebunLedgerRow(
+            systemImage: activity.activityType.symbolName,
+            title: activity.activityType.displayName,
+            subtitle: SekebunText.withoutFixtureTag(activity.notes),
+            amount: recordAmount(activity),
+            provenance: SekebunFormatters.day(activity.date, relativeTo: DemoClock.asOf),
+            tint: cropTint(for: activity)
+        )
 
-        if receivables.count > 1 {
-            let total = receivables.compactMap { unpaidActivity(for: $0)?.totalValue }.reduce(0, +)
-            let cropNames = receivables.map(\.cropName).joined(separator: " and ")
-            output.append(
-                TodayAttentionAction(
-                    id: "grouped-receivables",
-                    kind: .groupedReceivables(receivables),
-                    severity: .urgent,
-                    title: "\(receivables.count) unpaid sales · \(SekebunFormatters.compactRupiah(total)) outstanding",
-                    context: "\(cropNames) · follow up today"
-                )
-            )
-        } else if let receivable = receivables.first {
-            output.append(action(for: receivable))
-        }
-
-        output.append(contentsOf: items.filter { $0.reason != .receivable }.map(action(for:)))
-        return output
-    }
-
-    private func action(for item: AttentionItem) -> TodayAttentionAction {
-        let date = item.evidenceDate.map { SekebunFormatters.shortDate.string(from: $0) } ?? "No evidence"
-        switch item.reason {
-        case .receivable:
-            let amount = unpaidActivity(for: item)?.totalValue ?? 0
-            return .init(
-                id: item.id,
-                kind: .single(item),
-                severity: item.severity,
-                title: "Collect \(SekebunFormatters.compactRupiah(amount)) — \(item.cropName.lowercased()) sale unpaid",
-                context: "\(unpaidActivity(for: item)?.evidence?.sender ?? item.cropName) · \(date)"
-            )
-        case .lowConfidence:
-            return .init(
-                id: item.id,
-                kind: .single(item),
-                severity: item.severity,
-                title: "Confirm \(item.cropName.lowercased()) field report — photo needed",
-                context: "Low-confidence evidence · \(date)"
-            )
-        case .staleEvidence:
-            let freshness = SekebunFormatters.freshness(from: item.evidenceDate, relativeTo: DemoClock.asOf).lowercased()
-            return .init(
-                id: item.id,
-                kind: .single(item),
-                severity: item.severity,
-                title: "Check \(item.cropName.lowercased()) evidence — last report \(freshness)",
-                context: "Field follow-up · \(date)"
-            )
-        case .fertilizerDue:
-            return .init(
-                id: item.id,
-                kind: .single(item),
-                severity: item.severity,
-                title: "Fertilizer required — oil palm",
-                context: "60 ha round due · \(date)"
-            )
-        case .pruningDue:
-            return .init(
-                id: item.id,
-                kind: .single(item),
-                severity: item.severity,
-                title: "Pruning required — durian",
-                context: "Before fruit set · \(date)"
-            )
+        if let cropID = activity.cropID, let crop = crops.first(where: { $0.id == cropID }) {
+            NavigationLink { CropDetailView(crop: crop) } label: { row }
+                .buttonStyle(SekebunPressStyle())
+        } else {
+            row
         }
     }
 
-    private func unpaidActivity(for item: AttentionItem) -> Activity? {
-        activities.first { "receivable-\($0.id.uuidString)" == item.id }
+    private func recordAmount(_ activity: Activity) -> String? {
+        if let total = activity.totalValue { return SekebunFormatters.money(total) }
+        if let quantity = activity.quantity, activity.unit?.lowercased() == "kg" {
+            return SekebunFormatters.weight(kilograms: quantity)
+        }
+        if let quantity = activity.quantity, let unit = activity.unit {
+            return quantity.formatted(.number.precision(.fractionLength(0...1))) + " " + unit
+        }
+        return nil
     }
 
-    private func cropOrder(_ type: CropType) -> Int {
-        switch type {
-        case .sawit: 0
-        case .durian: 1
-        case .kopi: 2
-        case .padi: 3
-        }
+    private func cropTint(for activity: Activity) -> Color {
+        guard let cropID = activity.cropID,
+              let crop = crops.first(where: { $0.id == cropID })
+        else { return .secondary }
+        return crop.type.accentColor
     }
+
+    // MARK: - Actions
+
+    private func openDestination(_ action: AttentionAction) {
+        onSelectTab(.kebun)
+    }
+
+    private func recordPayment(_ follow: PaymentFollowUp) {
+        onCapture(
+            CapturePrefill(
+                cropID: follow.cropID,
+                cropName: follow.cropName,
+                activityType: .transferMoney,
+                suggestedText: follow.suggestedText
+            )
+        )
+    }
+
+    // MARK: - Confirmation cascade
 
     private func adjustedCashflowPoint(_ point: MonthlyCashflowPoint?) -> MonthlyCashflowPoint? {
         guard
@@ -432,6 +431,7 @@ struct TodayView: View {
     }
 
     private func playConfirmationCascade(_ event: ConfirmationCascadeEvent) {
+        guard event.belongs(to: activeFarmID) else { return }
         cascadeTask?.cancel()
         cascadeTask = Task { @MainActor in
             if let cropID = event.cropID {
@@ -451,299 +451,265 @@ struct TodayView: View {
 
             try? await Task.sleep(for: reduceMotion ? .milliseconds(80) : .milliseconds(360))
             guard !Task.isCancelled else { return }
+            guard event.belongs(to: activeFarmID) else {
+                clearConfirmationCascade()
+                return
+            }
             if reduceMotion {
-                pulsingCropID = nil
-                cascadeAmountToReveal = nil
-                cascadeCropID = nil
-                cascadeActivityID = nil
-                cascadeMonth = nil
+                clearConfirmationCascade()
             } else {
-                withAnimation(.smooth(duration: 0.42)) {
-                    pulsingCropID = nil
-                    cascadeAmountToReveal = nil
-                    cascadeCropID = nil
-                    cascadeActivityID = nil
-                    cascadeMonth = nil
-                }
+                withAnimation(.smooth(duration: 0.42)) { clearConfirmationCascade() }
             }
         }
     }
+
+    private func cancelConfirmationCascade() {
+        cascadeTask?.cancel()
+        cascadeTask = nil
+        clearConfirmationCascade()
+    }
+
+    private func clearConfirmationCascade() {
+        pulsingCropID = nil
+        cascadeAmountToReveal = nil
+        cascadeCropID = nil
+        cascadeActivityID = nil
+        cascadeMonth = nil
+    }
 }
 
-private enum TodayFormatters {
-    static let heroDate: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_ID")
-        formatter.dateFormat = "EEEE, d MMMM"
-        return formatter
-    }()
+// MARK: - Decision stack
 
-    static let month: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_ID")
-        formatter.dateFormat = "MMMM"
-        return formatter
-    }()
-}
+/// One card owns every outstanding decision. The lead item is emphasized and the
+/// rest stay dense beneath it, so the screen presents a single ranked list rather
+/// than the same data twice in two visual languages.
+private struct DecisionStack: View {
+    let actions: [AttentionAction]
+    @Binding var isExpanded: Bool
+    let freshness: String
+    let onOpen: (AttentionAction) -> Void
+    let onRecordPayment: (PaymentFollowUp) -> Void
 
-private struct DashboardModule<Content: View>: View {
-    let title: String
-    let trailing: String?
-    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var collapsedLimit: Int { 3 }
+    private var visibleActions: [AttentionAction] {
+        isExpanded ? actions : Array(actions.prefix(collapsedLimit))
+    }
+    private var followingActions: [AttentionAction] { Array(visibleActions.dropFirst()) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
-                Spacer()
-                if let trailing {
-                    Text(trailing)
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
+        if actions.isEmpty {
+            clearState
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                SekebunSectionLabel("Needs attention", systemImage: "circle.dashed") {
+                    SekebunCountBadge(
+                        count: actions.count,
+                        tint: actions.contains(where: \.isUrgent)
+                            ? SekebunVisualLanguage.signal
+                            : SekebunVisualLanguage.accent
+                    )
+                }
+                .padding(.bottom, 8)
+
+                if let lead = actions.first {
+                    LeadDecision(action: lead, onOpen: onOpen, onRecordPayment: onRecordPayment)
+                }
+
+                ForEach(followingActions) { action in
+                    SekebunRule(leadingInset: 34)
+                    Button { onOpen(action) } label: { DecisionRow(action: action) }
+                        .buttonStyle(SekebunPressStyle())
+                }
+
+                if actions.count > collapsedLimit {
+                    SekebunRule()
+                    Button {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.21)) {
+                            isExpanded.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(isExpanded ? "Show less" : "All \(actions.count) items")
+                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .font(SekebunTypography.provenance.weight(.semibold))
+                        .foregroundStyle(SekebunVisualLanguage.accent)
+                        .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            content
+            .padding(12)
+            .sekebunGlassCard(cornerRadius: SekebunVisualLanguage.sheetCorner)
+            // `.contain` keeps this a container: without it the identifier
+            // propagates onto every child and each row reports the stack's name.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("today-decision-stack")
         }
     }
+
+    /// Nothing outstanding is a real state, not an empty one — it reports the farm
+    /// is current and how recently that was proven.
+    private var clearState: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(SekebunVisualLanguage.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Records current")
+                    .font(SekebunTypography.rowTitle)
+                Text("Nothing needs a decision · last evidence \(freshness)")
+                    .font(SekebunTypography.provenance)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(minHeight: 46)
+        .sekebunGlassCard(cornerRadius: SekebunVisualLanguage.sheetCorner)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Records current. Nothing needs a decision.")
+        .accessibilityIdentifier("today-decision-stack")
+    }
 }
 
-private struct TodayAttentionAction: Identifiable {
-    enum Kind {
-        case groupedReceivables([AttentionItem])
-        case single(AttentionItem)
+/// The lead decision. Money at risk is tinted inside the sentence rather than
+/// decorating the card, so urgency comes from the fact itself.
+private struct LeadDecision: View {
+    let action: AttentionAction
+    let onOpen: (AttentionAction) -> Void
+    let onRecordPayment: (PaymentFollowUp) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { onOpen(action) } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(styledTitle)
+                        .font(SekebunTypography.lead)
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(action.context)
+                        .font(SekebunTypography.provenance)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SekebunPressStyle())
+            // Order matters: a label applied after an identifier replaces the
+            // element and takes the identifier with it.
+            .accessibilityLabel("\(action.title). \(action.context)")
+            .accessibilityIdentifier("today-lead-decision")
+
+            if let payment = action.payment {
+                Button { onRecordPayment(payment) } label: {
+                    SekebunChip(title: "Mark paid", systemImage: "checkmark", tint: SekebunVisualLanguage.accent, filled: false)
+                        .padding(.top, 9)
+                }
+                .buttonStyle(SekebunPressStyle())
+                .accessibilityIdentifier("today-mark-paid")
+                .accessibilityHint("Records a payment against this sale after you confirm it")
+            }
+        }
+        .padding(.bottom, 8)
     }
 
-    let id: String
-    let kind: Kind
-    let severity: AttentionSeverity
-    let title: String
-    let context: String
-
-    var isGrouped: Bool {
-        if case .groupedReceivables = kind { return true }
-        return false
+    private var styledTitle: AttributedString {
+        var text = AttributedString(action.title)
+        if let highlight = action.highlight, let range = text.range(of: highlight) {
+            text[range].foregroundColor = SekebunVisualLanguage.signal
+        }
+        return text
     }
 }
 
-private struct AttentionActionLabel: View {
-    let action: TodayAttentionAction
-    var disclosureExpanded: Bool? = nil
+/// A following decision: dense, ruled, and readable in one glance.
+private struct DecisionRow: View {
+    let action: AttentionAction
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle()
-                .fill(action.severity.tint)
-                .frame(width: 8, height: 8)
-                .frame(width: 24, height: 44)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(action.title)
-                    .font(.subheadline.weight(.semibold))
+            SekebunGlyphWell(
+                systemImage: action.symbolName,
+                tint: action.isUrgent ? SekebunVisualLanguage.signal : .secondary,
+                wash: action.isUrgent
+                    ? SekebunVisualLanguage.signalWash
+                    : Color.primary.opacity(0.06),
+                size: 26
+            )
+            VStack(alignment: .leading, spacing: 1) {
+                Text(action.rowTitle)
+                    .font(SekebunTypography.rowTitle)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
                 Text(action.context)
-                    .font(.caption2)
+                    .font(SekebunTypography.provenance)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-
             Spacer(minLength: 4)
-            Image(systemName: disclosureExpanded == nil ? "chevron.right" : "chevron.down")
+            Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
-                .rotationEffect(.degrees(disclosureExpanded == true ? 0 : (disclosureExpanded == false ? -90 : 0)))
-                .frame(width: 20, height: 44)
                 .accessibilityHidden(true)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
+        .padding(.vertical, 7)
+        .frame(minHeight: SekebunVisualLanguage.minimumTapTarget)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(action.title). \(action.context)")
     }
 }
 
-private struct ReceivableDetailLabel: View {
-    let item: AttentionItem
-    let amount: Int?
-    let sender: String?
+// MARK: - Season row
+
+private struct CropSeasonRow: View {
+    let crop: Crop
+    let isPulsing: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            Color.clear.frame(width: 24, height: 1)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.cropName)
-                    .font(.footnote.weight(.semibold))
-                Text("\(sender ?? "Field report") · \(SekebunFormatters.compactRupiah(amount ?? 0))")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(minHeight: 44)
-        .padding(.horizontal, 10)
-        .contentShape(Rectangle())
-    }
-}
-
-private extension AttentionSeverity {
-    var tint: Color {
-        switch self {
-        case .urgent: .red
-        case .warning: .orange
-        case .info: .blue
-        }
-    }
-}
-
-private struct TodaySeasonStack: View {
-    let crops: [Crop]
-    let pulsingCropID: UUID?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(crops.enumerated()), id: \.element.id) { index, crop in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: crop.type.symbolName)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(crop.type.accentColor)
-                            .frame(width: 20)
-                            .accessibilityHidden(true)
-                        Text(crop.name)
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(crop.type.currentSeasonLabel)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    SeasonBandView(
-                        cropType: crop.type,
-                        size: .mini,
-                        showsNowLabel: index == 0,
-                        isPulsing: pulsingCropID == crop.id
-                    )
-                    .padding(.leading, 28)
-                }
-            }
-
-            SeasonBandLegend()
-                .padding(.top, 2)
-        }
-    }
-}
-
-private struct CashMetric: View {
-    let label: String
-    let value: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Text(SekebunFormatters.compactRupiah(value))
-                .font(.subheadline.monospacedDigit().weight(.semibold))
-                .contentTransition(.numericText())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
-    }
-}
-
-private struct RecentActivityRow: View {
-    let activity: Activity
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: activity.activityType.symbolName)
-                .font(.subheadline)
-                .frame(width: 24, height: 44)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(activity.activityType.displayName)
-                    .font(.subheadline.weight(.semibold))
-                Text(activity.notes ?? "Confirmed field update")
-                    .font(.caption2)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: crop.type.symbolName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(crop.type.accentColor)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+                Text(crop.type.shortName)
+                    .font(SekebunTypography.provenance.weight(.semibold))
+                Spacer(minLength: 6)
+                Text(crop.type.currentSeasonLabel)
+                    .font(SekebunTypography.provenance)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 3) {
-                Text("Confirmed")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Color.green.opacity(0.12), in: Capsule())
-                Text(SekebunFormatters.shortDate.string(from: activity.date))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            SeasonBandView(cropType: crop.type, size: .mini, isPulsing: isPulsing)
+                .padding(.leading, 20)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 
-private struct AttentionListSheet: View {
-    let actions: [TodayAttentionAction]
-    let crops: [Crop]
-    @Environment(\.dismiss) private var dismiss
+// MARK: - Formatters
 
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(actions) { action in
-                    switch action.kind {
-                    case .groupedReceivables(let items):
-                        Section(action.title) {
-                            ForEach(items) { item in
-                                if let crop = crops.first(where: { $0.id == item.cropID }) {
-                                    NavigationLink {
-                                        CropDetailView(crop: crop)
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("Collect from \(item.cropName.lowercased())")
-                                                .font(.subheadline.weight(.semibold))
-                                            Text(item.detail)
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    case .single(let item):
-                        if let crop = crops.first(where: { $0.id == item.cropID }) {
-                            NavigationLink {
-                                CropDetailView(crop: crop)
-                            } label: {
-                                AttentionActionLabel(action: action)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Needs attention")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-    }
+private enum TodayFormatters {
+    static let meta: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_ID")
+        formatter.dateFormat = "EEE d MMM"
+        return formatter
+    }()
+
+    static let shortMonth: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_ID")
+        formatter.dateFormat = "MMM"
+        return formatter
+    }()
 }

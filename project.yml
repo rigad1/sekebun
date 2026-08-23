@@ -29,6 +29,8 @@ targets:
         excludes:
           - Info.plist
           - Sekebun.entitlements
+          - Resources/Fixtures/whatsapp-kopi-sale.png
+          - Resources/Fixtures/whatsapp-padi-input.png
       - path: Shared
     info:
       path: Sekebun/Info.plist

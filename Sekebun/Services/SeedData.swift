@@ -8,9 +8,7 @@ enum SeedData {
 
     static let farmID = uuid("10000000-0000-0000-0000-000000000001")
     static let durianID = uuid("20000000-0000-0000-0000-000000000001")
-    static let coffeeID = uuid("20000000-0000-0000-0000-000000000002")
     static let palmID = uuid("20000000-0000-0000-0000-000000000003")
-    static let riceID = uuid("20000000-0000-0000-0000-000000000004")
 
     static func seedIfEmpty(_ context: ModelContext) throws {
         guard try context.fetchCount(FetchDescriptor<Farm>()) == 0 else { return }
@@ -37,32 +35,6 @@ enum SeedData {
 
         let crops = [
             Crop(
-                id: durianID,
-                farm: farm,
-                name: "Durian",
-                type: .durian,
-                treeCount: 320,
-                currentStage: .flowering,
-                blockLabel: "Blok A & B",
-                estimatedHarvestDate: makeDate(year: 2026, month: 11, day: 28),
-                isSynthetic: true,
-                seedVersion: seedVersion,
-                createdAt: farm.createdAt
-            ),
-            Crop(
-                id: coffeeID,
-                farm: farm,
-                name: "Arabica coffee",
-                type: .kopi,
-                areaHa: 4.2,
-                currentStage: .harvest,
-                blockLabel: "Blok C",
-                estimatedHarvestDate: makeDate(year: 2026, month: 8, day: 20),
-                isSynthetic: true,
-                seedVersion: seedVersion,
-                createdAt: farm.createdAt
-            ),
-            Crop(
                 id: palmID,
                 farm: farm,
                 name: "Oil palm",
@@ -76,14 +48,14 @@ enum SeedData {
                 createdAt: farm.createdAt
             ),
             Crop(
-                id: riceID,
+                id: durianID,
                 farm: farm,
-                name: "Rice",
-                type: .padi,
-                areaHa: 2.8,
-                currentStage: .growing,
-                blockLabel: "Blok F",
-                estimatedHarvestDate: makeDate(year: 2026, month: 9, day: 14),
+                name: "Durian",
+                type: .durian,
+                treeCount: 320,
+                currentStage: .flowering,
+                blockLabel: "Blok A & B",
+                estimatedHarvestDate: makeDate(year: 2026, month: 11, day: 28),
                 isSynthetic: true,
                 seedVersion: seedVersion,
                 createdAt: farm.createdAt
@@ -133,29 +105,6 @@ enum SeedData {
                 confidence: .medium
             ),
             .init(
-                idSuffix: 4,
-                cropID: coffeeID,
-                type: .harvest,
-                date: makeDate(year: 2026, month: 7, day: 12),
-                quantity: 386,
-                unit: "kg",
-                text: "Coffee cherry picked from Blok C: 386 kg.",
-                sender: "Farm Administrator",
-                confidence: .high
-            ),
-            .init(
-                idSuffix: 5,
-                cropID: riceID,
-                type: .buyInput,
-                date: makeDate(year: 2026, month: 7, day: 8),
-                quantity: 6,
-                unit: "sacks",
-                totalValue: 1_250_000,
-                text: "Beli benih dan pupuk padi, enam sak. Total 1.250.000.",
-                sender: "Field Reporter",
-                confidence: .medium
-            ),
-            .init(
                 idSuffix: 6,
                 cropID: durianID,
                 type: .observation,
@@ -163,30 +112,6 @@ enum SeedData {
                 text: "Bunga mulai rapat di Blok B; beberapa daun ada bercak.",
                 sender: "Field Manager",
                 confidence: .low
-            ),
-            .init(
-                idSuffix: 7,
-                cropID: coffeeID,
-                type: .sell,
-                date: makeDate(year: 2026, month: 7, day: 14),
-                quantity: 210,
-                unit: "kg",
-                pricePerUnit: 73_000,
-                totalValue: 15_330_000,
-                text: "Sold 210 kg green bean at Rp73.000/kg; payment pending.",
-                sender: "Farm Administrator",
-                confidence: .medium
-            ),
-            .init(
-                idSuffix: 8,
-                cropID: riceID,
-                type: .fertilize,
-                date: makeDate(year: 2026, month: 7, day: 10),
-                quantity: 4,
-                unit: "sacks",
-                text: "Pupuk Blok F selesai, empat sak.",
-                sender: "Field Reporter",
-                confidence: .high
             )
         ]
 
@@ -221,6 +146,9 @@ enum SeedData {
                 proposedUnit: fixture.unit,
                 proposedPricePerUnit: fixture.pricePerUnit,
                 proposedTotalValue: fixture.totalValue,
+                proposedPaymentState: fixture.type == .sell
+                    ? PaymentState.inferred(from: fixture.text)
+                    : nil,
                 proposedNotes: fixture.text,
                 confidence: fixture.confidence,
                 modelUsed: "fixture",
