@@ -11,6 +11,21 @@ struct CapturePrefill: Identifiable, Hashable, Sendable {
     let suggestedText: String
 }
 
+/// A Record-menu intent that must not silently pick a crop.
+enum CaptureIntent: Hashable, Sendable {
+    case harvest
+    case expense
+    case photo
+
+    var activityType: ActivityType? {
+        switch self {
+        case .harvest: .harvest
+        case .expense: .buyInput
+        case .photo: nil
+        }
+    }
+}
+
 /// Root integration: present this from the global + button. It transitions from
 /// capture to review without requiring Shell to understand extraction state.
 struct CaptureReviewFlow: View {
@@ -20,12 +35,14 @@ struct CaptureReviewFlow: View {
 
     let activeFarmID: UUID?
     let prefill: CapturePrefill?
+    let hintActivityType: ActivityType?
     let startWithSample: Bool
     let extractor: CaptureExtractionCoordinator.Extractor
 
     init(
         activeFarmID: UUID? = nil,
         prefill: CapturePrefill? = nil,
+        hintActivityType: ActivityType? = nil,
         startWithSample: Bool = false,
         extractor: @escaping CaptureExtractionCoordinator.Extractor = { input, destination in
             await ExtractionService.shared.extract(input, destination: destination)
@@ -33,6 +50,7 @@ struct CaptureReviewFlow: View {
     ) {
         self.activeFarmID = activeFarmID
         self.prefill = prefill
+        self.hintActivityType = hintActivityType
         self.startWithSample = startWithSample
         self.extractor = extractor
     }
@@ -48,6 +66,7 @@ struct CaptureReviewFlow: View {
                 CaptureFlowView(
                     activeFarmID: activeFarmID,
                     prefill: prefill,
+                    hintActivityType: hintActivityType,
                     startWithSample: startWithSample,
                     extractor: extractor,
                     onDraftReady: { self.draft = $0 }

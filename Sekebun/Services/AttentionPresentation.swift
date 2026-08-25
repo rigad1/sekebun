@@ -12,10 +12,9 @@ struct AttentionAction: Identifiable, Equatable {
     let severity: AttentionSeverity
     let symbolName: String
     /// The headline form, used when this action leads a screen and needs to stand
-    /// alone: "Collect Rp4.3M — oil palm sale unpaid".
+    /// alone: "Oil palm unpaid sale — Rp4.3M".
     let title: String
-    /// The dense form for a ruled row, where the crop moves into the context line so
-    /// the title stays on one line: "Collect Rp4.3M".
+    /// The dense form for a ruled row, where the amount can recede: "Oil palm unpaid".
     let rowTitle: String
     /// The substring of `title` that carries money at risk, tinted as a signal.
     let highlight: String?
@@ -32,6 +31,7 @@ struct PaymentFollowUp: Equatable {
     let cropID: UUID
     let cropName: String
     let amount: Int
+    let saleDate: Date?
 
     var suggestedText: String {
         "Payment received for the \(cropName.lowercased()) sale of "
@@ -110,11 +110,16 @@ enum AttentionPresentation {
                 cropName: crop,
                 severity: item.severity,
                 symbolName: "banknote",
-                title: "Collect \(amount) — \(crop.lowercased()) sale unpaid",
-                rowTitle: "Collect \(amount)",
+                title: "\(crop) unpaid sale — \(amount)",
+                rowTitle: "\(crop) unpaid",
                 highlight: amount,
                 context: [crop, sender, evidenceDay].compactMap { $0 }.joined(separator: " · "),
-                payment: PaymentFollowUp(cropID: item.cropID, cropName: crop, amount: total)
+                payment: PaymentFollowUp(
+                    cropID: item.cropID,
+                    cropName: crop,
+                    amount: total,
+                    saleDate: activity?.date
+                )
             )
 
         case .fertilizerDue:

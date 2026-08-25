@@ -10,9 +10,11 @@ struct ChatView: View {
     @Query(sort: \Activity.date, order: .reverse) private var allActivities: [Activity]
 
     let activeFarmID: UUID?
+    var onAttachPhoto: () -> Void
 
-    init(activeFarmID: UUID?) {
+    init(activeFarmID: UUID?, onAttachPhoto: @escaping () -> Void = {}) {
         self.activeFarmID = activeFarmID
+        self.onAttachPhoto = onAttachPhoto
         _allFarms = Query(
             filter: FarmRouting.farmPredicate(activeFarmID: activeFarmID),
             sort: \Farm.createdAt
@@ -35,11 +37,14 @@ struct ChatView: View {
     }
 
     @State private var messages: [ChatMessage] = []
+    @State private var archivedThreads: [[ChatMessage]] = []
+    @State private var showsHistory = false
     @State private var inputText = ""
     @State private var isThinking = false
     @State private var answerTask: Task<Void, Never>?
     @State private var answerRequestID: UUID?
     @FocusState private var inputFocused: Bool
+    @Environment(\.shellChrome) private var chrome
 
     private static let suggestions = [
         "How is durian doing?",
@@ -67,7 +72,9 @@ struct ChatView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
+                    .padding(.bottom, 12)
                 }
+                .sekebunChromeScroll()
                 .onChange(of: messages.count) {
                     withAnimation(.easeOut(duration: 0.2)) {
                         proxy.scrollTo(messages.last?.id, anchor: .bottom)
@@ -81,125 +88,132 @@ struct ChatView: View {
                     }
                 }
             }
-
-            if !messages.isEmpty {
-                suggestionChips
-            }
-            inputBar
         }
         .background(SekebunVisualLanguage.canvas)
         .navigationTitle("Chat")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if farm != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showsHistory = true
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .accessibilityLabel("History")
+                    .accessibilityIdentifier("chat-history-button")
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: ShellChromeMetrics.composerGap) {
+            composer
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+        }
+        .safeAreaPadding(.bottom, ShellChromeMetrics.barLift(isCompact: chrome?.isCompact ?? false))
+        .sheet(isPresented: $showsHistory) {
+            ChatHistorySheet(
+                current: messages,
+                archived: archivedThreads,
+                onSelect: { question in
+                    showsHistory = false
+                    send(question)
+                }
+            )
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: messages.count)
         .onChange(of: activeFarmID) {
             resetConversationForFarmChange()
         }
     }
 
+    /// Composer-first empty state: one farm sentence, no suggestion list, no brand mark.
     private var emptyState: some View {
-        VStack(spacing: 14) {
-            VStack(spacing: 8) {
-                SekebunBrandIcon(size: 40)
-                Text(farm == nil ? "Select a farm" : "Ask about your farm")
-                    .font(SekebunTypography.rowTitle)
-                Text(
-                    farm == nil
-                        ? "Choose a farm from the menu above."
-                        : "Answers use your confirmed records \u{00B7} last 2 months"
-                )
-                .font(SekebunTypography.provenance)
+        VStack(spacing: 10) {
+            Text(openingSentence)
+                .font(SekebunTypography.screenTitle)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(farm == nil ? "Choose a farm from Today or Farm." : "Answers from confirmed records")
+                .font(SekebunTypography.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-
-            if farm != nil {
-                VStack(spacing: 8) {
-                    ForEach(Self.suggestions, id: \.self) { suggestion in
-                        Button { send(suggestion) } label: {
-                            HStack {
-                                Text(suggestion)
-                                    .font(SekebunTypography.body)
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                Image(systemName: "arrow.up.right")
-                                    .font(SekebunTypography.provenance.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .sekebunCard()
-                        }
-                        .buttonStyle(SekebunPressStyle())
-                        .disabled(isThinking)
-                    }
-                }
-            }
         }
-        .padding(.top, 36)
+        .frame(maxWidth: .infinity, minHeight: 360)
+        .padding(.top, 24)
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("chat-empty-state")
     }
 
-    private var suggestionChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+    private var openingSentence: String {
+        guard farm != nil else { return "Select a farm" }
+        let items = RulesEngine.needsAttention(activities: activities, crops: crops, asOf: asOf)
+        let actions = AttentionPresentation.actions(items: items, activities: activities, asOf: asOf)
+        guard let lead = actions.first else {
+            return "Ask about the farm."
+        }
+        if lead.payment != nil {
+            let place = crops.first(where: { $0.id == lead.cropID })?.displayBlockLabel ?? lead.cropName
+            if let saleDate = lead.payment?.saleDate {
+                let month = SekebunFormatters.monthName.string(from: saleDate)
+                return "\(place) is still unpaid.\nWant the \(month) sale?"
+            }
+            return "\(place) is still unpaid.\nWant the latest sale?"
+        }
+        return lead.title
+    }
+
+    /// Floating glass pill: attach, field, send. Brand green is not painted onto it.
+    private var composer: some View {
+        HStack(spacing: 8) {
+            Menu {
                 ForEach(Self.suggestions, id: \.self) { suggestion in
-                    Button {
-                        send(suggestion)
-                    } label: {
-                        Text(suggestion)
-                            .font(SekebunTypography.chip)
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(SekebunVisualLanguage.surface, in: Capsule())
-                    }
-                    .buttonStyle(SekebunPressStyle())
-                    .disabled(isThinking || farm == nil)
+                    Button(suggestion) { send(suggestion) }
+                        .disabled(isThinking || farm == nil)
                 }
+                Button("Photo", systemImage: "camera") {
+                    onAttachPhoto()
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Circle())
             }
-            .padding(.horizontal, 16)
-        }
-        .padding(.vertical, 6)
-    }
+            .accessibilityLabel("Add")
+            .accessibilityIdentifier("chat-attach-button")
+            .disabled(farm == nil)
 
-    /// The field sits directly on the canvas above a hairline. Wrapping a rounded
-    /// field inside a second rounded material was a capsule inside a capsule.
-    private var inputBar: some View {
-        HStack(spacing: 10) {
-            TextField("Ask about your farm…", text: $inputText, axis: .vertical)
+            TextField("Ask the farm", text: $inputText, axis: .vertical)
                 .lineLimit(1...4)
                 .font(SekebunTypography.body)
                 .focused($inputFocused)
                 .submitLabel(.send)
                 .onSubmit { send(inputText) }
                 .disabled(farm == nil)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(
-                    SekebunVisualLanguage.surface,
-                    in: RoundedRectangle(cornerRadius: SekebunVisualLanguage.elementCorner, style: .continuous)
-                )
+                .accessibilityIdentifier("chat-input")
 
             Button {
                 send(inputText)
             } label: {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(canSend ? Color.white : Color.secondary)
-                    .frame(width: 30, height: 30)
-                    .background(
-                        canSend ? SekebunVisualLanguage.accent : SekebunVisualLanguage.surface,
-                        in: Circle()
-                    )
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(canSend ? Color.primary : Color.secondary.opacity(0.45))
+                    .frame(width: 34, height: 34)
+                    .contentShape(Circle())
             }
             .disabled(!canSend)
             .accessibilityLabel("Send")
             .accessibilityIdentifier("chat-send-button")
         }
-        .padding(.horizontal, SekebunVisualLanguage.screenInset)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
-        .background(alignment: .top) { SekebunRule() }
+        .padding(.leading, 8)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .sekebunGlass(in: Capsule(style: .continuous), interactive: false)
+        .contentShape(Capsule())
     }
 
     private var canSend: Bool {
@@ -279,6 +293,9 @@ struct ChatView: View {
     }
 
     private func resetConversationForFarmChange() {
+        if !messages.isEmpty {
+            archivedThreads.insert(messages, at: 0)
+        }
         answerTask?.cancel()
         answerTask = nil
         answerRequestID = nil
@@ -356,13 +373,9 @@ private struct ChatBubble: View {
                     .padding(.horizontal, 13)
                     .padding(.vertical, 9)
                     .background(
-                        SekebunVisualLanguage.accentWash,
+                        SekebunVisualLanguage.surface,
                         in: RoundedRectangle(cornerRadius: SekebunVisualLanguage.cardCorner, style: .continuous)
                     )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: SekebunVisualLanguage.cardCorner, style: .continuous)
-                            .strokeBorder(SekebunVisualLanguage.accent.opacity(0.25), lineWidth: 0.5)
-                    }
                     .frame(maxWidth: 300, alignment: .trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .textSelection(.enabled)
@@ -383,7 +396,7 @@ private struct ChatBubble: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .sekebunGlassCard()
+                .sekebunPanel()
 
             if message.origin != .failure {
                 Button {
@@ -460,6 +473,44 @@ private struct ThinkingBubble: View {
             }
         }
         .accessibilityLabel("Thinking")
+    }
+}
+
+private struct ChatHistorySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let current: [ChatMessage]
+    let archived: [[ChatMessage]]
+    let onSelect: (String) -> Void
+
+    private var questions: [String] {
+        let live = current.filter { $0.role == .user }.map(\.text)
+        let past = archived.flatMap { $0.filter { $0.role == .user }.map(\.text) }
+        return live + past
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if questions.isEmpty {
+                    Text("No earlier questions")
+                        .font(SekebunTypography.body)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(questions.enumerated()), id: \.offset) { _, question in
+                        Button(question) { onSelect(question) }
+                            .font(SekebunTypography.body)
+                    }
+                }
+            }
+            .navigationTitle("History")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

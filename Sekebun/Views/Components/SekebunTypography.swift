@@ -50,6 +50,7 @@ enum SekebunTypography {
     /// Card and tile values.
     static let metric = Font.title3.weight(.semibold).monospacedDigit()
 
-    /// The single number a screen is about.
-    static let metricHero = Font.title.weight(.bold).monospacedDigit()
+    /// The single number a screen is about. System rounded — the existing hero path,
+    /// not a second type system.
+    static let metricHero = Font.system(.title, design: .rounded).weight(.bold).monospacedDigit()
 }

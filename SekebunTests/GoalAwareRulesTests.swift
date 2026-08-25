@@ -303,14 +303,14 @@ final class GoalAwareRulesTests: XCTestCase {
         let urgent = AttentionAction(
             id: "receivable-test", cropID: world.crop.id, cropName: world.crop.name,
             severity: .urgent, symbolName: "banknote",
-            title: "Collect Rp100M", rowTitle: "Collect Rp100M",
+            title: "Oil palm unpaid sale — Rp100M", rowTitle: "Oil palm unpaid",
             highlight: nil, context: "Oil palm · unpaid", payment: nil
         )
         let lead = CropLedgerPresentation.leadVerdict(
             for: ledger, subject: "Block D", asOf: asOf, actions: [urgent]
         )
 
-        XCTAssertEqual(lead.headline, "Collect Rp100M")
+        XCTAssertEqual(lead.headline, "Oil palm unpaid sale — Rp100M")
         XCTAssertTrue(lead.detail?.contains(money.headline) == true, "The month's verdict is the evidence beneath it.")
         XCTAssertTrue(lead.isAtRisk)
     }

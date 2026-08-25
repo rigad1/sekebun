@@ -102,11 +102,13 @@ final class LedgerPresentationTests: XCTestCase {
         )
 
         let receivable = try XCTUnwrap(actions.first { $0.payment != nil })
-        XCTAssertEqual(receivable.title, "Collect Rp4.3M — oil palm sale unpaid")
-        XCTAssertEqual(receivable.rowTitle, "Collect Rp4.3M")
+        XCTAssertEqual(receivable.title, "Oil palm unpaid sale — Rp4.3M")
+        XCTAssertEqual(receivable.rowTitle, "Oil palm unpaid")
         XCTAssertEqual(receivable.highlight, "Rp4.3M")
         XCTAssertTrue(receivable.isUrgent)
         XCTAssertEqual(receivable.payment?.amount, 4_347_500)
+        XCTAssertFalse(receivable.title.localizedCaseInsensitiveContains("collect"))
+        XCTAssertFalse(receivable.rowTitle.localizedCaseInsensitiveContains("collect"))
     }
 
     /// The headline and the dense row are different shapes of the same fact; a row

@@ -56,14 +56,44 @@ enum SekebunVisualLanguage {
         dark: UIColor(red: 0.878, green: 0.639, blue: 0.243, alpha: 0.16)
     )
 
+    // MARK: - Money series
+
+    /// Money in. Same green as identity — revenue is the brand colour earning its keep.
+    static let inflow = accent
+    /// Money out. Amber, never slate-blue and never a second green.
+    static let outflow = adaptive(
+        light: UIColor(red: 0.890, green: 0.557, blue: 0.196, alpha: 1),
+        dark: UIColor(red: 0.960, green: 0.655, blue: 0.290, alpha: 1)
+    )
+    /// The month under the finger on a cashflow chart. Blue is selection, not a series.
+    static let monthSelection = adaptive(
+        light: UIColor(red: 0.180, green: 0.478, blue: 0.910, alpha: 1),
+        dark: UIColor(red: 0.353, green: 0.616, blue: 0.980, alpha: 1)
+    )
+    /// Warm inner glow on the detached Record circle.
+    static let recordGlow = adaptive(
+        light: UIColor(red: 0.910, green: 0.365, blue: 0.255, alpha: 0.55),
+        dark: UIColor(red: 0.960, green: 0.420, blue: 0.290, alpha: 0.62)
+    )
+
     // MARK: - Surfaces
 
-    /// One canvas on every tab and every push.
-    static let canvas = Color(uiColor: .systemGroupedBackground)
-    /// Dense record lists, where small type needs full contrast.
-    static let surface = Color(uiColor: .secondarySystemGroupedBackground)
+    /// Opaque near-navy in dark mode so glass chrome can pick up colour from content.
+    /// Light mode keeps the system grouped canvas.
+    static let canvas = adaptive(
+        light: .systemGroupedBackground,
+        dark: UIColor(red: 0.000, green: 0.031, blue: 0.078, alpha: 1) // #000814
+    )
+    /// Dense record lists, a step lighter than the canvas.
+    static let surface = adaptive(
+        light: .secondarySystemGroupedBackground,
+        dark: UIColor(red: 0.051, green: 0.086, blue: 0.145, alpha: 1)
+    )
     /// Tiles nested inside a surface.
-    static let surfaceSunken = Color(uiColor: .tertiarySystemGroupedBackground)
+    static let surfaceSunken = adaptive(
+        light: .tertiarySystemGroupedBackground,
+        dark: UIColor(red: 0.078, green: 0.118, blue: 0.184, alpha: 1)
+    )
     /// Every hairline.
     static let rule = Color(uiColor: .separator).opacity(0.55)
 
