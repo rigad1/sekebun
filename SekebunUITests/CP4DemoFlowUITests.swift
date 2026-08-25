@@ -152,15 +152,21 @@ final class CP4DemoFlowUITests: XCTestCase {
         let lead = app.descendants(matching: .any)["today-lead-decision"].firstMatch
         XCTAssertTrue(lead.waitForExistence(timeout: 5))
 
-        // Chrome is present on Today too: farm identity and the one global verb.
+        // Chrome: farm switcher on Today, Record as the detached circle, four tabs.
         XCTAssertTrue(app.buttons["global-capture-button"].exists)
         XCTAssertTrue(app.buttons["active-farm-selector"].exists)
+        XCTAssertTrue(app.buttons["shell-tab-today"].exists)
+        XCTAssertTrue(app.buttons["shell-tab-farm"].exists)
+        XCTAssertTrue(app.buttons["shell-tab-inbox"].exists)
+        XCTAssertTrue(app.buttons["shell-tab-chat"].exists)
+        XCTAssertTrue(app.buttons["today-mark-paid"].exists)
 
-        // Capture verbs never appear as dashboard tiles.
+        // Capture verbs never appear as dashboard tiles, and Collect is banned.
         XCTAssertFalse(app.buttons["today-capture-action"].exists)
         XCTAssertFalse(app.buttons["today-monthly-review-action"].exists)
         XCTAssertFalse(app.staticTexts["Arabica coffee"].exists)
         XCTAssertFalse(app.staticTexts["Rice"].exists)
+        XCTAssertFalse(app.staticTexts["Collect"].exists)
         try capture("today-reference-light", directoryVariable: "TODAY_SCREENSHOT_DIR")
     }
 
@@ -204,8 +210,9 @@ final class CP4DemoFlowUITests: XCTestCase {
 
         palm.tap()
         XCTAssertTrue(app.navigationBars["Oil palm"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Log harvest"].exists)
+        XCTAssertTrue(app.buttons["crop-mark-paid"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Mark sale paid"].exists)
+        XCTAssertTrue(app.buttons["global-capture-button"].exists)
         try capture("crop-detail-palm")
     }
 
@@ -213,7 +220,7 @@ final class CP4DemoFlowUITests: XCTestCase {
     func testFarmChangeClearsPriorChatContext() throws {
         let app = launch(screen: "chat")
 
-        let questionField = app.textFields["Ask about your farm…"]
+        let questionField = app.descendants(matching: .any)["chat-input"].firstMatch
         XCTAssertTrue(questionField.waitForExistence(timeout: 10))
         questionField.tap()
         questionField.typeText("What needs attention?")
@@ -223,12 +230,15 @@ final class CP4DemoFlowUITests: XCTestCase {
         XCTAssertTrue(provenance.waitForExistence(timeout: 5))
         XCTAssertTrue(provenance.label.contains("From your farm records"))
 
+        app.buttons["shell-tab-today"].tap()
         let selector = app.buttons["active-farm-selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 5))
         selector.tap()
         let noActiveFarm = app.buttons["No active farm"]
         XCTAssertTrue(noActiveFarm.waitForExistence(timeout: 5))
         noActiveFarm.tap()
 
+        app.buttons["shell-tab-chat"].tap()
         XCTAssertTrue(app.staticTexts["Select a farm"].waitForExistence(timeout: 5))
         XCTAssertFalse(provenance.exists)
     }
@@ -256,8 +266,11 @@ final class CP4DemoFlowUITests: XCTestCase {
     @MainActor
     private func selectDemoFarm(in app: XCUIApplication) {
         let selector = app.buttons["active-farm-selector"]
-        XCTAssertTrue(selector.waitForExistence(timeout: 10))
-        guard selector.label.contains("Select farm") else { return }
+        if !selector.waitForExistence(timeout: 3) {
+            app.buttons["shell-tab-today"].tap()
+        }
+        XCTAssertTrue(app.buttons["active-farm-selector"].waitForExistence(timeout: 10))
+        guard app.buttons["active-farm-selector"].label.contains("Select farm") else { return }
 
         selector.tap()
         let demoFarm = app.buttons["Kebun Keluarga"]

@@ -31,8 +31,10 @@ struct CropDashboardView: View {
         let context = self.context
         ScrollView {
             LazyVStack(alignment: .leading, spacing: SekebunVisualLanguage.sectionGap) {
-                CropStageHeader(context: context)
-                    .sekebunEntrance(0)
+                if crop.type != .sawit {
+                    CropStageHeader(context: context)
+                        .sekebunEntrance(0)
+                }
 
                 // Chrome, not a module: the questions belong to setup rather than to
                 // any one reading, and they vanish as records answer them.
@@ -64,8 +66,9 @@ struct CropDashboardView: View {
             }
             .padding(.horizontal, SekebunVisualLanguage.screenInset)
             .padding(.top, 4)
-            .padding(.bottom, 32)
+            .padding(.bottom, ShellChromeMetrics.barLift(isCompact: false) + 24)
         }
+        .sekebunChromeScroll()
         .background(SekebunVisualLanguage.canvas)
         .navigationTitle(crop.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -111,13 +114,23 @@ struct CropDashboardView: View {
             reduceMotion: reduceMotion,
             onSelectActivity: { selectedActivity = $0 },
             onCaptureRequested: { capturePrefill = $0 },
-            onOpenAttention: open(_:)
+            onOpenAttention: open(_:),
+            onRecordPayment: recordPayment
         )
         if slot == .lead || slot == .ledgerTail {
             body
         } else {
             body.sekebunScrollDepth()
         }
+    }
+
+    private func recordPayment(_ follow: PaymentFollowUp) {
+        capturePrefill = CapturePrefill(
+            cropID: follow.cropID,
+            cropName: follow.cropName,
+            activityType: .transferMoney,
+            suggestedText: follow.suggestedText
+        )
     }
 
     /// An attention item either asks for a record or asks whether the screen should
@@ -183,11 +196,12 @@ private struct DashboardModuleBody: View {
     /// of the app does: by opening capture, prefilled.
     let onCaptureRequested: (CapturePrefill) -> Void
     let onOpenAttention: (AttentionAction) -> Void
+    let onRecordPayment: (PaymentFollowUp) -> Void
 
     var body: some View {
         switch instance.module {
         case .verdict:
-            VerdictModule(context: context, scrubbed: scrubbed)
+            VerdictModule(context: context, scrubbed: scrubbed, onRecordPayment: onRecordPayment)
         case .attention:
             AttentionModule(context: context, onOpen: onOpenAttention)
         case .seasonBand:
@@ -290,7 +304,7 @@ struct CropStageHeader: View {
             }
         }
         .padding(SekebunVisualLanguage.cardPadding)
-        .sekebunGlassCard()
+        .sekebunPanel()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(crop.displayBlockLabel). \(crop.currentStage.displayName). "

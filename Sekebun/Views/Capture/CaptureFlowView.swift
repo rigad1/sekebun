@@ -14,6 +14,7 @@ struct CaptureFlowView: View {
 
     let activeFarmID: UUID?
     let prefill: CapturePrefill?
+    let hintActivityType: ActivityType?
     let startWithSample: Bool
     let extractor: CaptureExtractionCoordinator.Extractor
     let onDraftReady: (ExtractionDraft) -> Void
@@ -33,6 +34,7 @@ struct CaptureFlowView: View {
     init(
         activeFarmID: UUID?,
         prefill: CapturePrefill? = nil,
+        hintActivityType: ActivityType? = nil,
         startWithSample: Bool = false,
         extractor: @escaping CaptureExtractionCoordinator.Extractor = { input, destination in
             await ExtractionService.shared.extract(input, destination: destination)
@@ -41,6 +43,7 @@ struct CaptureFlowView: View {
     ) {
         self.activeFarmID = activeFarmID
         self.prefill = prefill
+        self.hintActivityType = hintActivityType
         self.startWithSample = startWithSample
         self.extractor = extractor
         self.onDraftReady = onDraftReady
@@ -63,6 +66,9 @@ struct CaptureFlowView: View {
                     if let prefill {
                         LabeledContent("Crop", value: prefill.cropName)
                         LabeledContent("Activity", value: prefill.activityType.displayName)
+                    } else if let hintActivityType {
+                        LabeledContent("Crop", value: "Unassigned")
+                        LabeledContent("Activity", value: hintActivityType.displayName)
                     }
                 }
 
@@ -266,7 +272,7 @@ struct CaptureFlowView: View {
                     proposedFarmID: proposal.farmID,
                     proposedCropID: prefilledCropID ?? proposal.cropID,
                     proposedBlockID: blockID(for: proposal, prefilledCropID: prefilledCropID),
-                    proposedActivityType: prefill?.activityType ?? proposal.activityType,
+                    proposedActivityType: prefill?.activityType ?? hintActivityType ?? proposal.activityType,
                     proposedDate: proposal.date,
                     proposedQuantity: proposal.quantity,
                     proposedUnit: proposal.unit,
@@ -282,7 +288,7 @@ struct CaptureFlowView: View {
                 // rewrite; the provenance snapshot above retains the proposal.
                 draft.proposedCropID = prefilledCropID ?? proposal.cropID
                 draft.proposedBlockID = blockID(for: proposal, prefilledCropID: prefilledCropID)
-                draft.proposedActivityType = prefill?.activityType ?? proposal.activityType
+                draft.proposedActivityType = prefill?.activityType ?? hintActivityType ?? proposal.activityType
                 return draft
             }
             for draft in drafts { modelContext.insert(draft) }

@@ -103,8 +103,9 @@ struct TodayView: View {
             }
             .padding(.horizontal, SekebunVisualLanguage.screenInset)
             .padding(.top, 2)
-            .padding(.bottom, 32)
+            .padding(.bottom, ShellChromeMetrics.barLift(isCompact: false) + 24)
         }
+        .sekebunChromeScroll()
         .background(SekebunVisualLanguage.canvas)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -128,14 +129,12 @@ struct TodayView: View {
     /// the first card was a quarter of the screen spent on nothing actionable.
     private func identityHeader(_ farm: Farm) -> some View {
         HStack(spacing: 5) {
-            Text(TodayFormatters.meta.string(from: DemoClock.asOf).uppercased())
-                .font(SekebunTypography.sectionLabel)
-                .tracking(0.7)
+            Text(TodayFormatters.meta.string(from: DemoClock.asOf))
+                .font(SekebunTypography.caption)
                 .foregroundStyle(.secondary)
             if farm.isDemo {
-                Text("· DEMO")
-                    .font(SekebunTypography.sectionLabel)
-                    .tracking(0.7)
+                Text("DEMO")
+                    .font(SekebunTypography.chip)
                     .foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
@@ -161,9 +160,9 @@ struct TodayView: View {
 
         return HStack(spacing: 0) {
             SekebunStatTile(
-                label: "Net · 30d",
+                label: "Net",
                 money: rollingNet,
-                valueTint: rollingNet < 0 ? SekebunVisualLanguage.signal : .primary,
+                valueTint: rollingNet < 0 ? SekebunVisualLanguage.signal : SekebunVisualLanguage.inflow,
                 showsPositiveSign: true,
                 isCompact: true
             )
@@ -183,7 +182,7 @@ struct TodayView: View {
         }
         .padding(.vertical, 9)
         .padding(.horizontal, 11)
-        .sekebunGlassCard()
+        .sekebunPanel()
     }
 
     private var divider: some View {
@@ -236,9 +235,9 @@ struct TodayView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 0) {
-                    SekebunStatTile(label: "Revenue", money: focus?.revenue ?? 0, isCompact: true)
+                    SekebunStatTile(label: "Money in", money: focus?.revenue ?? 0, valueTint: SekebunVisualLanguage.inflow, isCompact: true)
                     divider
-                    SekebunStatTile(label: "Costs", money: focus?.costs ?? 0, isCompact: true)
+                    SekebunStatTile(label: "Money out", money: focus?.costs ?? 0, valueTint: SekebunVisualLanguage.outflow, isCompact: true)
                     divider
                     SekebunStatTile(
                         label: "Net",
@@ -249,11 +248,25 @@ struct TodayView: View {
                     )
                 }
 
+                HStack(spacing: 12) {
+                    cashflowLegend(color: SekebunVisualLanguage.inflow, title: "Money in")
+                    cashflowLegend(color: SekebunVisualLanguage.outflow, title: "Money out")
+                    cashflowLegend(color: .primary, title: "Net")
+                }
+
                 Chart(cashflow) { point in
-                    BarMark(x: .value("Month", point.month, unit: .month), y: .value("Revenue", point.revenue))
-                        .foregroundStyle(SekebunVisualLanguage.accent.opacity(0.9))
-                    BarMark(x: .value("Month", point.month, unit: .month), y: .value("Costs", -point.costs))
-                        .foregroundStyle(.primary.opacity(0.32))
+                    BarMark(x: .value("Month", point.month, unit: .month), y: .value("Money in", point.revenue))
+                        .foregroundStyle(
+                            isSelectedMonth(point.month)
+                                ? SekebunVisualLanguage.monthSelection
+                                : SekebunVisualLanguage.inflow.opacity(0.9)
+                        )
+                    BarMark(x: .value("Month", point.month, unit: .month), y: .value("Money out", -point.costs))
+                        .foregroundStyle(
+                            isSelectedMonth(point.month)
+                                ? SekebunVisualLanguage.monthSelection.opacity(0.55)
+                                : SekebunVisualLanguage.outflow.opacity(0.9)
+                        )
                     LineMark(x: .value("Month", point.month, unit: .month), y: .value("Net", point.net))
                         .foregroundStyle(.primary)
                         .lineStyle(StrokeStyle(lineWidth: 1.6))
@@ -297,6 +310,23 @@ struct TodayView: View {
             .padding(12)
             .sekebunCard()
         }
+    }
+
+    private func cashflowLegend(color: Color, title: String) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+            Text(title)
+                .font(SekebunTypography.provenance)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func isSelectedMonth(_ month: Date) -> Bool {
+        guard let selected = selectedPoint?.month else { return false }
+        return FarmAnalytics.localCalendar.isDate(month, equalTo: selected, toGranularity: .month)
     }
 
     private var selectedPoint: MonthlyCashflowPoint? {
@@ -480,9 +510,8 @@ struct TodayView: View {
 
 // MARK: - Decision stack
 
-/// One card owns every outstanding decision. The lead item is emphasized and the
-/// rest stay dense beneath it, so the screen presents a single ranked list rather
-/// than the same data twice in two visual languages.
+/// One grouped list owns every outstanding decision. Mark paid sits on the unpaid
+/// row; the rest of the farm is not restated as a second visual language.
 private struct DecisionStack: View {
     let actions: [AttentionAction]
     @Binding var isExpanded: Bool
@@ -496,7 +525,6 @@ private struct DecisionStack: View {
     private var visibleActions: [AttentionAction] {
         isExpanded ? actions : Array(actions.prefix(collapsedLimit))
     }
-    private var followingActions: [AttentionAction] { Array(visibleActions.dropFirst()) }
 
     var body: some View {
         if actions.isEmpty {
@@ -513,14 +541,14 @@ private struct DecisionStack: View {
                 }
                 .padding(.bottom, 8)
 
-                if let lead = actions.first {
-                    LeadDecision(action: lead, onOpen: onOpen, onRecordPayment: onRecordPayment)
-                }
-
-                ForEach(followingActions) { action in
-                    SekebunRule(leadingInset: 34)
-                    Button { onOpen(action) } label: { DecisionRow(action: action) }
-                        .buttonStyle(SekebunPressStyle())
+                ForEach(Array(visibleActions.enumerated()), id: \.element.id) { index, action in
+                    if index > 0 { SekebunRule(leadingInset: 34) }
+                    DecisionRow(
+                        action: action,
+                        isLead: index == 0,
+                        onOpen: { onOpen(action) },
+                        onRecordPayment: onRecordPayment
+                    )
                 }
 
                 if actions.count > collapsedLimit {
@@ -544,7 +572,7 @@ private struct DecisionStack: View {
                 }
             }
             .padding(12)
-            .sekebunGlassCard(cornerRadius: SekebunVisualLanguage.sheetCorner)
+            .sekebunPanel(cornerRadius: SekebunVisualLanguage.sheetCorner)
             // `.contain` keeps this a container: without it the identifier
             // propagates onto every child and each row reports the stack's name.
             .accessibilityElement(children: .contain)
@@ -571,100 +599,81 @@ private struct DecisionStack: View {
         }
         .padding(12)
         .frame(minHeight: 46)
-        .sekebunGlassCard(cornerRadius: SekebunVisualLanguage.sheetCorner)
+        .sekebunPanel(cornerRadius: SekebunVisualLanguage.sheetCorner)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Records current. Nothing needs a decision.")
         .accessibilityIdentifier("today-decision-stack")
     }
 }
 
-/// The lead decision. Money at risk is tinted inside the sentence rather than
-/// decorating the card, so urgency comes from the fact itself.
-private struct LeadDecision: View {
+/// One grouped-list row. Unpaid sales carry Mark paid; everything else is a status.
+private struct DecisionRow: View {
     let action: AttentionAction
-    let onOpen: (AttentionAction) -> Void
+    var isLead = false
+    let onOpen: () -> Void
     let onRecordPayment: (PaymentFollowUp) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { onOpen(action) } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(styledTitle)
-                        .font(SekebunTypography.lead)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(action.context)
-                        .font(SekebunTypography.provenance)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .center, spacing: 10) {
+            Button(action: onOpen) {
+                HStack(spacing: 10) {
+                    SekebunGlyphWell(
+                        systemImage: action.symbolName,
+                        tint: action.isUrgent ? SekebunVisualLanguage.signal : .secondary,
+                        wash: action.isUrgent
+                            ? SekebunVisualLanguage.signalWash
+                            : Color.primary.opacity(0.06),
+                        size: 28
+                    )
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(styledTitle)
+                            .font(isLead ? SekebunTypography.rowTitleStrong : SekebunTypography.rowTitle)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Text(action.context)
+                            .font(SekebunTypography.provenance)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(SekebunPressStyle())
-            // Order matters: a label applied after an identifier replaces the
-            // element and takes the identifier with it.
             .accessibilityLabel("\(action.title). \(action.context)")
-            .accessibilityIdentifier("today-lead-decision")
+            .accessibilityIdentifier(isLead ? "today-lead-decision" : "today-decision-\(action.id)")
 
             if let payment = action.payment {
                 Button { onRecordPayment(payment) } label: {
-                    SekebunChip(title: "Mark paid", systemImage: "checkmark", tint: SekebunVisualLanguage.accent, filled: false)
-                        .padding(.top, 9)
+                    Text("Mark paid")
+                        .font(SekebunTypography.chip)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(SekebunVisualLanguage.signal, in: Capsule())
                 }
                 .buttonStyle(SekebunPressStyle())
                 .accessibilityIdentifier("today-mark-paid")
                 .accessibilityHint("Records a payment against this sale after you confirm it")
+            } else if let highlight = action.highlight {
+                Text(highlight)
+                    .font(SekebunTypography.metricCompact)
+                    .foregroundStyle(action.isUrgent ? SekebunVisualLanguage.signal : .secondary)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
             }
         }
-        .padding(.bottom, 8)
+        .padding(.vertical, 7)
+        .frame(minHeight: SekebunVisualLanguage.minimumTapTarget)
     }
 
     private var styledTitle: AttributedString {
-        var text = AttributedString(action.title)
+        var text = AttributedString(isLead ? action.title : action.rowTitle)
         if let highlight = action.highlight, let range = text.range(of: highlight) {
             text[range].foregroundColor = SekebunVisualLanguage.signal
         }
         return text
-    }
-}
-
-/// A following decision: dense, ruled, and readable in one glance.
-private struct DecisionRow: View {
-    let action: AttentionAction
-
-    var body: some View {
-        HStack(spacing: 10) {
-            SekebunGlyphWell(
-                systemImage: action.symbolName,
-                tint: action.isUrgent ? SekebunVisualLanguage.signal : .secondary,
-                wash: action.isUrgent
-                    ? SekebunVisualLanguage.signalWash
-                    : Color.primary.opacity(0.06),
-                size: 26
-            )
-            VStack(alignment: .leading, spacing: 1) {
-                Text(action.rowTitle)
-                    .font(SekebunTypography.rowTitle)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(action.context)
-                    .font(SekebunTypography.provenance)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-        }
-        .padding(.vertical, 7)
-        .frame(minHeight: SekebunVisualLanguage.minimumTapTarget)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(action.title). \(action.context)")
     }
 }
 
@@ -702,7 +711,7 @@ private enum TodayFormatters {
     static let meta: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_ID")
-        formatter.dateFormat = "EEE d MMM"
+        formatter.dateFormat = "EEEE, d MMMM"
         return formatter
     }()
 

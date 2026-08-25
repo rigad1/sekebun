@@ -50,7 +50,7 @@ struct DataGapCards: View {
                 }
             }
             .padding(SekebunVisualLanguage.cardPadding)
-            .sekebunGlassCard()
+            .sekebunPanel()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("dashboard-data-gaps")
         }

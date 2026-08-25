@@ -11,6 +11,7 @@ enum AppTab: Hashable {
 enum ShellRequest: Hashable, Sendable, Identifiable {
     case capture
     case capturePrefilled(CapturePrefill)
+    case captureIntent(CaptureIntent)
     case sampleCapture
     case addFarm
     case settings
@@ -31,6 +32,7 @@ struct AppShellView: View {
     @State private var presentedRequest: ShellRequest?
     @State private var confirmationToast: ConfirmationCascadeEvent?
     @State private var toastTask: Task<Void, Never>?
+    @State private var chrome = ShellChromeController()
     @AccessibilityFocusState private var receiptIsFocused: Bool
 
     init() {
@@ -87,6 +89,7 @@ struct AppShellView: View {
                         }
                     )
                     .toolbar { shellToolbar(scope: .today) }
+                    .toolbar(.hidden, for: .tabBar)
                 }
             }
 
@@ -97,6 +100,7 @@ struct AppShellView: View {
                         onRecord: { presentedRequest = .capturePrefilled($0) }
                     )
                     .toolbar { shellToolbar(scope: .kebun) }
+                    .toolbar(.hidden, for: .tabBar)
                 }
             }
 
@@ -104,18 +108,26 @@ struct AppShellView: View {
                 NavigationStack {
                     InboxView(activeFarmID: activeFarmID)
                         .toolbar { shellToolbar(scope: .inbox) }
+                        .toolbar(.hidden, for: .tabBar)
                 }
             }
             .badge(decisionCount)
 
             Tab("Chat", systemImage: "bubble.left.and.text.bubble.right", value: AppTab.chat) {
                 NavigationStack {
-                    ChatView(activeFarmID: activeFarmID)
-                        .toolbar { shellToolbar(scope: .chat) }
+                    ChatView(
+                        activeFarmID: activeFarmID,
+                        onAttachPhoto: { presentedRequest = .captureIntent(.photo) }
+                    )
+                    .toolbar { shellToolbar(scope: .chat) }
+                    .toolbar(.hidden, for: .tabBar)
                 }
             }
         }
         .tint(SekebunVisualLanguage.accent)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbarBackground(.hidden, for: .tabBar)
+        .environment(\.shellChrome, chrome)
         .sensoryFeedback(SekebunHaptic.detent, trigger: selectedTab)
         .sensoryFeedback(SekebunHaptic.confirmed, trigger: confirmationToast?.activityID)
         .onReceive(NotificationCenter.default.publisher(for: .sekebunActivityConfirmed)) { notification in
@@ -128,11 +140,25 @@ struct AppShellView: View {
             if let event = confirmationToast {
                 ConfirmationReceiptBanner(event: event)
                     .padding(.horizontal, SekebunVisualLanguage.screenInset)
-                    .padding(.bottom, 96)
+                    .padding(.bottom, ShellChromeMetrics.barLift(isCompact: chrome.isCompact) + 12)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                     .accessibilityFocused($receiptIsFocused)
                     .zIndex(2)
             }
+        }
+        .overlay(alignment: .bottom) {
+            ShellTabChrome(
+                selectedTab: $selectedTab,
+                inboxBadge: decisionCount,
+                isCompact: chrome.isCompact,
+                onRecordHarvest: { presentedRequest = .captureIntent(.harvest) },
+                onRecordExpense: { presentedRequest = .captureIntent(.expense) },
+                onRecordPhoto: { presentedRequest = .captureIntent(.photo) }
+            )
+            .zIndex(1)
+        }
+        .onChange(of: selectedTab) {
+            chrome.isCompact = false
         }
         .sheet(item: $presentedRequest) { sheetContent(for: $0) }
         .onDisappear {
@@ -165,6 +191,13 @@ struct AppShellView: View {
             CaptureReviewFlow(activeFarmID: activeFarmID, prefill: prefill)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        case .captureIntent(let intent):
+            CaptureReviewFlow(
+                activeFarmID: activeFarmID,
+                hintActivityType: intent.activityType
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         case .sampleCapture:
             CaptureReviewFlow(activeFarmID: activeFarmID, startWithSample: true)
                 .presentationDetents([.medium, .large])
@@ -317,18 +350,19 @@ private struct ShellToolbar: ToolbarContent {
 
     @ToolbarContentBuilder
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            farmMenu.id("\(scope)-farm")
-        }
-
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                onRequest(.capture)
-            } label: {
-                Label("Capture", systemImage: "plus")
+        if showsFarmSwitcher {
+            ToolbarItem(placement: .topBarLeading) {
+                farmMenu.id("\(scope)-farm")
             }
-            .accessibilityIdentifier("global-capture-button")
-            .id("\(scope)-capture")
+        }
+    }
+
+    /// Farm identity belongs on Today and Farm. Inbox and Chat keep a switcher only
+    /// when nothing is selected, because there is otherwise no way onto a farm.
+    private var showsFarmSwitcher: Bool {
+        switch scope {
+        case .today, .kebun: true
+        case .inbox, .chat: activeFarmID == nil
         }
     }
 

@@ -75,8 +75,9 @@ struct KebunView: View {
             }
             .padding(.horizontal, SekebunVisualLanguage.screenInset)
             .padding(.top, 4)
-            .padding(.bottom, 32)
+            .padding(.bottom, ShellChromeMetrics.barLift(isCompact: false) + 24)
         }
+        .sekebunChromeScroll()
         .background(SekebunVisualLanguage.canvas)
         .navigationTitle("Farm")
         .navigationBarTitleDisplayMode(.inline)
@@ -124,7 +125,7 @@ private struct CropCard: View {
             footer
         }
         .padding(11)
-        .sekebunGlassCard()
+        .sekebunPanel()
     }
 
     private var cardBody: some View {

@@ -68,8 +68,9 @@ struct InboxView: View {
             }
             .padding(.horizontal, SekebunVisualLanguage.screenInset)
             .padding(.top, 4)
-            .padding(.bottom, 36)
+            .padding(.bottom, ShellChromeMetrics.barLift(isCompact: false) + 24)
         }
+        .sekebunChromeScroll()
         .background(SekebunVisualLanguage.canvas)
         .navigationTitle("Inbox")
         .navigationBarTitleDisplayMode(.inline)
