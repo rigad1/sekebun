@@ -57,7 +57,7 @@ private struct ShellChromeScrollModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.onScrollGeometryChange(of: { $0.contentOffset.y }) { _, y in
+        content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in
             if reduceMotion {
                 chrome?.isCompact = false
             } else {
